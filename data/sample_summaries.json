@@ -1,0 +1,32 @@
+[
+  {
+    "id": "doc001",
+    "source": "Climate scientists have reported that global temperatures have risen by approximately 1.1°C since pre-industrial times. This warming is primarily driven by human activities such as burning fossil fuels and deforestation. Without significant emission reductions, temperatures could rise by 2–4°C by 2100, leading to more frequent extreme weather events, sea level rise, and disruption to ecosystems worldwide.",
+    "summaries": [
+      "Global temperatures have risen 1.1°C since pre-industrial times due to human activities like fossil fuel burning and deforestation. Without cutting emissions, we face 2–4°C warming by 2100 with severe consequences.",
+      "Human-caused climate change has already raised global temperatures by more than a degree Celsius. Scientists warn that continuing current trends will result in devastating temperature increases of up to four degrees by end of the century.",
+      "The planet is warming due to greenhouse gas emissions from industry and land use change. A 1.1°C increase has already occurred, and projections show potential warming of 2–4°C by 2100 if emissions are not reduced significantly.",
+      "Climate change driven by fossil fuels has warmed Earth by 1.1°C. Extreme weather, rising seas, and ecosystem collapse are projected if emissions continue, with temperatures potentially rising 2–4°C by 2100."
+    ]
+  },
+  {
+    "id": "doc002",
+    "source": "Researchers at Stanford University have developed a new type of solar cell that achieves 29.8% efficiency using a tandem perovskite-silicon design. Traditional silicon solar cells typically achieve around 22% efficiency. The new cells are also significantly cheaper to manufacture than previous high-efficiency designs, potentially reducing the cost of solar power by 30%.",
+    "summaries": [
+      "Stanford researchers created a solar cell with 29.8% efficiency using perovskite-silicon tandem technology, beating the typical 22% of silicon cells while also being cheaper to produce, potentially lowering solar costs by 30%.",
+      "A new Stanford solar cell design achieves nearly 30% efficiency—far surpassing conventional silicon panels—and costs significantly less to manufacture, which could dramatically reduce the price of solar electricity.",
+      "Scientists at Stanford engineered a tandem solar cell combining perovskite and silicon that reaches 29.8% efficiency, compared to the industry-standard 22%, and promises a 30% cost reduction in solar power generation.",
+      "Stanford's breakthrough in solar technology combines perovskite and silicon to achieve 29.8% energy conversion efficiency. The innovation could make solar power 30% cheaper by improving on the 22% efficiency limit of traditional silicon cells."
+    ]
+  },
+  {
+    "id": "doc003",
+    "source": "A new study published in Nature Medicine found that a Mediterranean diet significantly reduces the risk of cardiovascular disease by 25% compared to a low-fat diet. The study followed 7,500 participants over 10 years and found that the diet's emphasis on olive oil, fish, nuts, and vegetables provides protective benefits through reduced inflammation and improved cholesterol profiles.",
+    "summaries": [
+      "A 10-year Nature Medicine study of 7,500 people found the Mediterranean diet reduces cardiovascular disease risk by 25% versus a low-fat diet, credited to olive oil, fish, nuts, and vegetables that lower inflammation and improve cholesterol.",
+      "Following 7,500 participants for a decade, researchers found that eating Mediterranean-style—rich in olive oil, seafood, nuts, and produce—cuts heart disease risk by 25% compared to a low-fat diet.",
+      "New research in Nature Medicine shows the Mediterranean diet offers a 25% reduction in cardiovascular disease risk. The long-term study credits key foods like olive oil, fish, and nuts for anti-inflammatory and cholesterol benefits.",
+      "A landmark Nature Medicine study confirms the Mediterranean diet reduces heart disease risk by 25% over low-fat diets. Over 10 years and 7,500 subjects, researchers linked the diet's fish, olive oil, nuts, and vegetables to reduced inflammation and better cholesterol."
+    ]
+  }
+]
