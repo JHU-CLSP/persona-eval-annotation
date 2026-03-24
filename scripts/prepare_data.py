@@ -189,6 +189,23 @@ DOCUMENT_TEMPLATE = """\
     }});
   }}
 
+  // Show only the POTATO form(s) relevant to the current step.
+  // round_1_a and round_1_b are plain <form> elements; round_2 variants
+  // are wrapped in a .display-logic-container managed by POTATO.
+  function setActiveForm(visibleId) {{
+    var all = ["round_1_a", "round_1_b"];
+    all.forEach(function (id) {{
+      var el = document.getElementById(id);
+      if (el) el.style.display = id === visibleId ? "" : "none";
+    }});
+    // Round_2 containers: let POTATO display-logic handle visibility,
+    // but hide them entirely until step 3.
+    var r2 = document.querySelectorAll(".display-logic-container");
+    r2.forEach(function (el) {{
+      el.style.display = visibleId === "round_2" ? "" : "none";
+    }});
+  }}
+
   function updateView() {{
     var r1a = getSelected("round_1_a");
     var r1b = getSelected("round_1_b");
@@ -196,12 +213,15 @@ DOCUMENT_TEMPLATE = """\
     if (!r1a) {{
       showPair("A", "B");
       setStep(1);
+      setActiveForm("round_1_a");
     }} else if (!r1b) {{
       showPair("C", "D");
       setStep(2);
+      setActiveForm("round_1_b");
     }} else {{
       showPair(r1a, r1b);
       setStep(3);
+      setActiveForm("round_2");
     }}
   }}
 
