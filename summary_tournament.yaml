@@ -63,8 +63,8 @@ annotation_schemes:
     name: round_2_bd
     description: "Which summary do you prefer?"
     labels:
-      - name: "D"
       - name: "B"
+      - name: "D"
     display_logic:
       logic: all
       show_when:
@@ -79,8 +79,8 @@ annotation_schemes:
     name: round_2_bc
     description: "Which summary do you prefer?"
     labels:
-      - name: "C"
       - name: "B"
+      - name: "C"
     display_logic:
       logic: all
       show_when:
