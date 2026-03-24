@@ -246,11 +246,7 @@ DOCUMENT_TEMPLATE = """\
       showPair("C", "D");
       setActiveForm("round_1_b");
     }} else {{
-      // Preserve original column positions: A was left in step 1, B was right.
-      // If B won step 1, swap so B stays on the right.
-      var left = r1a, right = r1b;
-      if (r1a === "B") {{ left = r1b; right = r1a; }}
-      showPair(left, right);
+      showPair(r1a, r1b);
       setActiveForm("round_2");
     }}
   }}
