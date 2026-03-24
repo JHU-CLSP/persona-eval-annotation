@@ -1,0 +1,112 @@
+# POTATO Configuration: Summary Ranking Task
+# Annotators rank 4 summaries from best (1st) to worst (4th).
+# Ranks are assigned one at a time; each subsequent rank unlocks
+# after the previous one is set. The 4th rank is auto-filled.
+
+port: 8000
+server_name: "localhost"
+
+annotation_task_name: "Summary Ranking"
+annotation_codebook_url: ""
+
+# ── Data ────────────────────────────────────────────────────────────────────
+data_files:
+  - "data/summaries.jsonl"
+
+item_properties:
+  id_key: "id"
+  text_key: "text"
+
+instance_display:
+  fields:
+    - key: text
+      type: document
+
+# ── Output ───────────────────────────────────────────────────────────────────
+output_annotation_dir: "annotation_output/"
+output_annotation_format: "csv"
+
+annotation_schemes:
+  # Primary question - always visible
+  - annotation_type: radio
+    name: round_1_a
+    description: "Which summary do you prefer?"
+    labels:
+      - name: "A"
+      - name: "B"
+
+  - annotation_type: radio
+    name: round_1_b
+    description: "Which summary do you prefer?"
+    labels:
+      - name: "C"
+      - name: "D"
+
+  # Round 2 - AC
+  - annotation_type: radio
+    name: round_2_ac
+    description: "Which summary do you prefer?"
+    labels:
+      - name: "A"
+      - name: "C"
+    display_logic:
+      logic: all
+      show_when:
+        - schema: round_1_a
+          operator: equals
+          value: "A"
+        - schema: round_1_b
+          operator: equals
+          value: "C"
+    # Round 2 - BD
+  - annotation_type: radio
+    name: round_2_bd
+    description: "Which summary do you prefer?"
+    labels:
+      - name: "B"
+      - name: "D"
+    display_logic:
+      logic: all
+      show_when:
+        - schema: round_1_a
+          operator: equals
+          value: "B"
+        - schema: round_1_b
+          operator: equals
+          value: "D"
+  # Round 2 - BC
+  - annotation_type: radio
+    name: round_2_bc
+    description: "Which summary do you prefer?"
+    labels:
+      - name: "B"
+      - name: "C"
+    display_logic:
+      logic: all
+      show_when:
+        - schema: round_1_a
+          operator: equals
+          value: "B"
+        - schema: round_1_b
+          operator: equals
+          value: "C"
+  # Round 2 - AD
+  - annotation_type: radio
+    name: round_2_ad
+    description: "Which summary do you prefer?"
+    labels:
+      - name: "A"
+      - name: "D"
+    display_logic:
+      logic: all
+      show_when:
+        - schema: round_1_a
+          operator: equals
+          value: "A"
+        - schema: round_1_b
+          operator: equals
+          value: "D"          
+
+
+# ── Layout ───────────────────────────────────────────────────────────────────
+html_layout: "default"
