@@ -82,6 +82,7 @@ DOCUMENT_TEMPLATE = """\
   background: #e8f4fd;
   color: #1976D2;
   border-color: #90caf9;
+  cursor: pointer;
 }}
 .t-grid {{
   display: grid;
@@ -164,9 +165,27 @@ DOCUMENT_TEMPLATE = """\
 
 <script>
 (function () {{
+  var displayStep = 1;
+
   function getSelected(name) {{
     var el = document.querySelector("input[name='" + name + "']:checked");
     return el ? el.value : null;
+  }}
+
+  function clearScheme(name) {{
+    var el = document.querySelector("input[name='" + name + "']:checked");
+    if (el) el.checked = false;
+  }}
+
+  function clearRound2() {{
+    ["round_2_ac", "round_2_bd", "round_2_bc", "round_2_ad"].forEach(clearScheme);
+  }}
+
+  // Highest step reachable given current radio values.
+  function maxReachableStep() {{
+    if (!getSelected("round_1_a")) return 1;
+    if (!getSelected("round_1_b")) return 2;
+    return 3;
   }}
 
   function showPair(left, right) {{
@@ -179,60 +198,92 @@ DOCUMENT_TEMPLATE = """\
     document.getElementById("t-text-right").innerHTML = rData.innerHTML;
   }}
 
-  function setStep(n) {{
+  function setStepIndicator(current, max) {{
+    var r1a = getSelected("round_1_a");
+    var r1b = getSelected("round_1_b");
     [1, 2, 3].forEach(function (i) {{
       var el = document.getElementById("t-step-" + i);
       if (!el) return;
       el.classList.remove("active", "done");
-      if (i < n) el.classList.add("done");
-      else if (i === n) el.classList.add("active");
+      if (i === current) {{
+        el.classList.add("active");
+        el.style.cursor = "default";
+      }} else if (i <= max) {{
+        el.classList.add("done");
+        el.style.cursor = "pointer";
+      }} else {{
+        el.style.cursor = "default";
+      }}
     }});
+    // Show actual pair on step-3 pill once both round-1 answers exist.
+    var s3 = document.getElementById("t-step-3");
+    if (s3) s3.textContent = (r1a && r1b) ? "3: " + r1a + " vs " + r1b : "3: Final";
   }}
 
-  // Show only the POTATO form(s) relevant to the current step.
-  // round_1_a and round_1_b are plain <form> elements; round_2 variants
-  // are wrapped in a .display-logic-container managed by POTATO.
   function setActiveForm(visibleId) {{
-    var all = ["round_1_a", "round_1_b"];
-    all.forEach(function (id) {{
+    ["round_1_a", "round_1_b"].forEach(function (id) {{
       var el = document.getElementById(id);
       if (el) el.style.display = id === visibleId ? "" : "none";
     }});
-    // Round_2 containers: let POTATO display-logic handle visibility,
-    // but hide them entirely until step 3.
-    var r2 = document.querySelectorAll(".display-logic-container");
-    r2.forEach(function (el) {{
+    document.querySelectorAll(".display-logic-container").forEach(function (el) {{
       el.style.display = visibleId === "round_2" ? "" : "none";
     }});
   }}
 
-  function updateView() {{
+  function render() {{
     var r1a = getSelected("round_1_a");
     var r1b = getSelected("round_1_b");
+    var max = maxReachableStep();
 
-    if (!r1a) {{
+    if (displayStep > max) displayStep = max;
+
+    setStepIndicator(displayStep, max);
+
+    if (displayStep === 1) {{
       showPair("A", "B");
-      setStep(1);
       setActiveForm("round_1_a");
-    }} else if (!r1b) {{
+    }} else if (displayStep === 2) {{
       showPair("C", "D");
-      setStep(2);
       setActiveForm("round_1_b");
     }} else {{
       showPair(r1a, r1b);
-      setStep(3);
       setActiveForm("round_2");
     }}
   }}
 
+  function initStepClicks() {{
+    [1, 2, 3].forEach(function (i) {{
+      var el = document.getElementById("t-step-" + i);
+      if (!el) return;
+      el.addEventListener("click", function () {{
+        if (i <= maxReachableStep()) {{
+          displayStep = i;
+          render();
+        }}
+      }});
+    }});
+  }}
+
   document.addEventListener("change", function (e) {{
-    if (e.target && e.target.type === "radio") updateView();
+    if (!e.target || e.target.type !== "radio") return;
+    var name = e.target.name;
+    // Changing either round-1 answer invalidates round-2; advance to max reachable.
+    if (name === "round_1_a" || name === "round_1_b") {{
+      clearRound2();
+      displayStep = maxReachableStep();
+    }}
+    render();
   }});
 
+  function init() {{
+    initStepClicks();
+    render();
+  }}
+
   if (document.readyState === "loading") {{
-    document.addEventListener("DOMContentLoaded", updateView);
+    document.addEventListener("DOMContentLoaded", init);
   }} else {{
-    updateView();
+    init();
   }}
 }})();
 </script>
