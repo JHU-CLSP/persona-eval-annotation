@@ -128,6 +128,12 @@ DOCUMENT_TEMPLATE = """\
 <div class="t-wrap">
   {source_section}
 
+  <!-- Hidden data store for all 4 summaries -->
+  <div id="t-data-A" style="display:none">{summary_a}</div>
+  <div id="t-data-B" style="display:none">{summary_b}</div>
+  <div id="t-data-C" style="display:none">{summary_c}</div>
+  <div id="t-data-D" style="display:none">{summary_d}</div>
+
   <div class="t-step-indicator">
     <span class="t-step active" id="t-step-1">1: A vs B</span>
     <span style="color:#ccc">&#8250;</span>
@@ -137,29 +143,17 @@ DOCUMENT_TEMPLATE = """\
   </div>
 
   <div class="t-grid">
-    <div class="t-card" data-summary="A">
+    <div class="t-card">
       <div class="t-card-header">
-        <span class="t-card-label">Summary A</span>
+        <span class="t-card-label" id="t-label-left">Summary A</span>
       </div>
-      <div class="t-card-text">{summary_a}</div>
+      <div class="t-card-text" id="t-text-left">{summary_a}</div>
     </div>
-    <div class="t-card" data-summary="B">
+    <div class="t-card">
       <div class="t-card-header">
-        <span class="t-card-label">Summary B</span>
+        <span class="t-card-label" id="t-label-right">Summary B</span>
       </div>
-      <div class="t-card-text">{summary_b}</div>
-    </div>
-    <div class="t-card" data-summary="C" style="display:none">
-      <div class="t-card-header">
-        <span class="t-card-label">Summary C</span>
-      </div>
-      <div class="t-card-text">{summary_c}</div>
-    </div>
-    <div class="t-card" data-summary="D" style="display:none">
-      <div class="t-card-header">
-        <span class="t-card-label">Summary D</span>
-      </div>
-      <div class="t-card-text">{summary_d}</div>
+      <div class="t-card-text" id="t-text-right">{summary_b}</div>
     </div>
   </div>
 
@@ -175,11 +169,14 @@ DOCUMENT_TEMPLATE = """\
     return el ? el.value : null;
   }}
 
-  function showCards(visible) {{
-    ["A", "B", "C", "D"].forEach(function (s) {{
-      var c = document.querySelector(".t-card[data-summary='" + s + "']");
-      if (c) c.style.display = visible.indexOf(s) >= 0 ? "" : "none";
-    }});
+  function showPair(left, right) {{
+    var lData = document.getElementById("t-data-" + left);
+    var rData = document.getElementById("t-data-" + right);
+    if (!lData || !rData) return;
+    document.getElementById("t-label-left").textContent = "Summary " + left;
+    document.getElementById("t-label-right").textContent = "Summary " + right;
+    document.getElementById("t-text-left").innerHTML = lData.innerHTML;
+    document.getElementById("t-text-right").innerHTML = rData.innerHTML;
   }}
 
   function setStep(n) {{
@@ -197,13 +194,13 @@ DOCUMENT_TEMPLATE = """\
     var r1b = getSelected("round_1_b");
 
     if (!r1a) {{
-      showCards(["A", "B"]);
+      showPair("A", "B");
       setStep(1);
     }} else if (!r1b) {{
-      showCards(["C", "D"]);
+      showPair("C", "D");
       setStep(2);
     }} else {{
-      showCards([r1a, r1b]);
+      showPair(r1a, r1b);
       setStep(3);
     }}
   }}
