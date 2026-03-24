@@ -248,6 +248,11 @@ DOCUMENT_TEMPLATE = """\
     }} else {{
       showPair(r1a, r1b);
       setActiveForm("round_2");
+      // BD and BC forms need explicit left-alignment.
+      var needsLeft = (r1a === "B");
+      document.querySelectorAll(".display-logic-container").forEach(function (el) {{
+        el.style.textAlign = needsLeft ? "left" : "";
+      }});
     }}
   }}
 
