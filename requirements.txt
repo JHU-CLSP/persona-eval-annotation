@@ -4,3 +4,5 @@ uvicorn[standard]
 jinja2
 python-multipart
 itsdangerous
+semanticscholar
+openai
