@@ -122,5 +122,67 @@
         "placeholder": "e.g., I run clinical trials and regularly look up drug interactions, recent FDA approvals, and trial methodology papers"
       }
     ]
+  },
+  "annotator-taz1os0q": {
+    "user_id": "user_005",
+    "name": "Test User",
+    "num_queries": 3,
+    "pre_task_questions": [
+      {
+        "id": "role",
+        "type": "radio",
+        "text": "What best describes your current role?",
+        "options": [
+          "Researcher - Post graduate (Post-doc, professor, etc.)",
+          "Researcher - Graduate (PhD or Master's)",
+          "Practitioner of science (doctor, nurse, etc.)",
+          "Undergraduate student",
+          "Science enthusiast (non-professional)"
+        ]
+      },
+      {
+        "id": "domain",
+        "type": "textarea",
+        "text": "What subject area do you work or study in?",
+        "placeholder": "e.g., Molecular biology, cardiology, environmental science, astrophysics"
+      },
+      {
+        "id": "info_needs",
+        "type": "textarea",
+        "text": "What do you do in your role, and what kind of information do you regularly need to look up or stay current on?",
+        "placeholder": "e.g., I run clinical trials and regularly look up drug interactions, recent FDA approvals, and trial methodology papers"
+      }
+    ]
+  },
+  "annotator-ij14j94g": {
+    "user_id": "user_006",
+    "name": "Alexandra DeLucia",
+    "num_queries": 3,
+    "pre_task_questions": [
+      {
+        "id": "role",
+        "type": "radio",
+        "text": "What best describes your current role?",
+        "options": [
+          "Researcher - Post graduate (Post-doc, professor, etc.)",
+          "Researcher - Graduate (PhD or Master's)",
+          "Practitioner of science (doctor, nurse, etc.)",
+          "Undergraduate student",
+          "Science enthusiast (non-professional)"
+        ]
+      },
+      {
+        "id": "domain",
+        "type": "textarea",
+        "text": "What subject area do you work or study in?",
+        "placeholder": "e.g., Molecular biology, cardiology, environmental science, astrophysics"
+      },
+      {
+        "id": "info_needs",
+        "type": "textarea",
+        "text": "What do you do in your role, and what kind of information do you regularly need to look up or stay current on?",
+        "placeholder": "e.g., I run clinical trials and regularly look up drug interactions, recent FDA approvals, and trial methodology papers"
+      }
+    ]
   }
 }

@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Admin — Summary Annotation{% endblock %}
+{% block header_actions %}
+<form method="post" action="/logout" style="display:inline">
+  <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
+</form>
+{% endblock %}
+{% block content %}
+
+<div class="card">
+  <div class="admin-top-row">
+    <div>
+      <h1>Annotator Dashboard</h1>
+      <p class="subtitle">Monitor progress and add new annotators.</p>
+    </div>
+    <button class="btn btn-primary" onclick="showAddForm()">Add Annotator</button>
+  </div>
+
+  <!-- Add user form (hidden by default) -->
+  <div id="add-user-form" class="add-user-form" style="display:none">
+    <h2>Add New Annotator</h2>
+    <div class="form-row">
+      <div class="form-field">
+        <label for="new-name">Name</label>
+        <input type="text" id="new-name" placeholder="e.g. Jane Doe" />
+      </div>
+      <div class="form-field">
+        <label for="new-queries">Number of queries</label>
+        <input type="text" id="new-queries" value="3" />
+      </div>
+      <div class="form-field form-field-btn">
+        <button class="btn btn-primary" onclick="addUser()">Create</button>
+        <button class="btn btn-ghost" onclick="hideAddForm()">Cancel</button>
+      </div>
+    </div>
+    <div id="add-success" class="alert alert-success" style="display:none"></div>
+    <div id="add-error" class="alert alert-error" style="display:none"></div>
+  </div>
+
+  <!-- Summary stats -->
+  <div class="stats-row">
+    <div class="stat-box">
+      <div class="stat-value">{{ total_users }}</div>
+      <div class="stat-label">Total</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value stat-success">{{ completed_users }}</div>
+      <div class="stat-label">Completed</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value stat-warning">{{ in_progress_users }}</div>
+      <div class="stat-label">In Progress</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value stat-muted">{{ not_started_users }}</div>
+      <div class="stat-label">Not Started</div>
+    </div>
+  </div>
+
+  <!-- User table -->
+  <div class="table-wrap">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Token</th>
+          <th>Progress</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in annotators %}
+        <tr>
+          <td>{{ u.name }}</td>
+          <td><code class="token-code">{{ u.token }}</code></td>
+          <td>
+            <div class="progress-cell">
+              <div class="progress-track-sm">
+                <div class="progress-fill" style="width: {{ u.progress_pct }}%"></div>
+              </div>
+              <span class="progress-text">{{ u.completed_queries }}/{{ u.num_queries }}</span>
+            </div>
+          </td>
+          <td>
+            {% if u.status == "completed" %}
+            <span class="status-badge status-completed">Completed</span>
+            {% elif u.status == "in_progress" %}
+            <span class="status-badge status-in-progress">In Progress</span>
+            {% else %}
+            <span class="status-badge status-not-started">Not Started</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  function showAddForm() {
+    document.getElementById('add-user-form').style.display = 'block';
+    document.getElementById('new-name').focus();
+  }
+  function hideAddForm() {
+    document.getElementById('add-user-form').style.display = 'none';
+    document.getElementById('add-success').style.display = 'none';
+    document.getElementById('add-error').style.display = 'none';
+  }
+  async function addUser() {
+    const name = document.getElementById('new-name').value.trim();
+    const queries = parseInt(document.getElementById('new-queries').value, 10);
+    document.getElementById('add-success').style.display = 'none';
+    document.getElementById('add-error').style.display = 'none';
+
+    if (!name) {
+      document.getElementById('add-error').textContent = 'Name is required.';
+      document.getElementById('add-error').style.display = 'block';
+      return;
+    }
+    if (!queries || queries < 1) {
+      document.getElementById('add-error').textContent = 'Queries must be at least 1.';
+      document.getElementById('add-error').style.display = 'block';
+      return;
+    }
+
+    try {
+      const res = await fetch('/admin/api/add-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, num_queries: queries }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Failed to add user');
+      }
+      const data = await res.json();
+      document.getElementById('add-success').innerHTML =
+        'Created user <strong>' + data.name + '</strong> with token: <code>' + data.token + '</code>';
+      document.getElementById('add-success').style.display = 'block';
+      document.getElementById('new-name').value = '';
+      // Reload after short delay to show updated table
+      setTimeout(() => location.reload(), 1500);
+    } catch (err) {
+      document.getElementById('add-error').textContent = err.message;
+      document.getElementById('add-error').style.display = 'block';
+    }
+  }
+</script>
+{% endblock %}

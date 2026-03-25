@@ -26,6 +26,7 @@ pip install -r requirements.txt
 | `RAG_MODEL_1` | `meta-llama/Meta-Llama-3-8B-Instruct-Lite` | First TogetherAI model for summary generation. |
 | `RAG_MODEL_2` | `mistralai/Mistral-Small-24B-Instruct-2501` | Second TogetherAI model for summary generation. |
 | `RAG_NUM_PAPERS` | `10` | Number of papers to retrieve per query. |
+| `ADMIN_PASSWORD` | *(none)* | Password for the admin dashboard. When not set, the dashboard is open (no login required). |
 
 ## Running the Server
 
@@ -37,7 +38,18 @@ Then visit `http://localhost:8001`.
 
 ## Managing Annotators
 
-Each annotator receives a unique token (no passwords). Tokens and per-user configuration live in `data/users.json`.
+Each annotator receives a unique token (no passwords). Tokens and per-user configuration live in `data/users.json`. Users can be added dynamically through the admin dashboard or the CLI — no server restart needed.
+
+### Admin Dashboard
+
+Visit `/admin` to access the dashboard. From here you can:
+
+- **Monitor progress** — see which annotators have completed their queries, which are in progress, and which haven't started
+- **Add annotators** — create new users on the fly with the "Add Annotator" button
+
+When `ADMIN_PASSWORD` is set, the dashboard requires login at `/admin/login`. When unset, the dashboard is open (useful for local development).
+
+### CLI
 
 **List existing users:**
 
@@ -155,6 +167,8 @@ templates/
   questions.html           Pre-task background questions
   query.html              Query input + tournament UI
   done.html               Completion page
+  admin.html              Admin dashboard
+  admin_login.html        Admin login page
 static/
   style.css               Styles
 data/

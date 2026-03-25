@@ -2,6 +2,8 @@ import json
 import csv
 import logging
 import os
+import secrets
+import string
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -26,6 +28,8 @@ templates = Jinja2Templates(directory="templates")
 
 SECRET_KEY = "annotation-platform-secret-key-change-in-production"
 SESSION_COOKIE = "session_token"
+ADMIN_COOKIE = "admin_token"
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 USERS_FILE = Path("data/users.json")
 RESULTS_DIR = Path("data/results")
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -40,6 +44,46 @@ signer = URLSafeTimedSerializer(SECRET_KEY)
 def load_users() -> dict:
     with open(USERS_FILE) as f:
         return json.load(f)
+
+
+def save_users(users: dict) -> None:
+    USERS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with open(USERS_FILE, "w") as f:
+        json.dump(users, f, indent=2)
+
+
+def generate_token(prefix: str = "annotator") -> str:
+    alphabet = string.ascii_lowercase + string.digits
+    suffix = "".join(secrets.choice(alphabet) for _ in range(8))
+    return f"{prefix}-{suffix}"
+
+
+DEFAULT_QUESTIONS = [
+    {
+        "id": "role",
+        "type": "radio",
+        "text": "What best describes your current role?",
+        "options": [
+            "Researcher - Post graduate (Post-doc, professor, etc.)",
+            "Researcher - Graduate (PhD or Master's)",
+            "Practitioner of science (doctor, nurse, etc.)",
+            "Undergraduate student",
+            "Science enthusiast (non-professional)",
+        ],
+    },
+    {
+        "id": "domain",
+        "type": "textarea",
+        "text": "What subject area do you work or study in?",
+        "placeholder": "e.g., Molecular biology, cardiology, environmental science, astrophysics",
+    },
+    {
+        "id": "info_needs",
+        "type": "textarea",
+        "text": "What do you do in your role, and what kind of information do you regularly need to look up or stay current on?",
+        "placeholder": "e.g., I run clinical trials and regularly look up drug interactions, recent FDA approvals, and trial methodology papers",
+    },
+]
 
 
 def get_session(request: Request) -> Optional[str]:
@@ -312,6 +356,128 @@ async def done(request: Request):
         "user": user,
         "num_completed": len(result.get("annotations", [])),
     })
+
+
+# ---------------------------------------------------------------------------
+# Admin
+# ---------------------------------------------------------------------------
+
+def get_admin_session(request: Request) -> bool:
+    """Return True if the request has a valid admin session."""
+    cookie = request.cookies.get(ADMIN_COOKIE)
+    if not cookie:
+        return False
+    try:
+        data = signer.loads(cookie, max_age=60 * 60 * 24)  # 24-hour session
+        return data == "admin"
+    except (BadSignature, SignatureExpired):
+        return False
+
+
+@app.get("/admin/login", response_class=HTMLResponse)
+async def admin_login_page(request: Request):
+    if not ADMIN_PASSWORD:
+        return RedirectResponse("/admin", status_code=302)
+    if get_admin_session(request):
+        return RedirectResponse("/admin", status_code=302)
+    return templates.TemplateResponse(request, "admin_login.html")
+
+
+@app.post("/admin/login")
+async def admin_login(request: Request, password: str = Form(...)):
+    if not ADMIN_PASSWORD:
+        return RedirectResponse("/admin", status_code=302)
+    if password != ADMIN_PASSWORD:
+        return templates.TemplateResponse(
+            request,
+            "admin_login.html",
+            {"error": "Incorrect password."},
+            status_code=400,
+        )
+    response = RedirectResponse("/admin", status_code=302)
+    signed = signer.dumps("admin")
+    response.set_cookie(ADMIN_COOKIE, signed, httponly=True, samesite="lax")
+    return response
+
+
+@app.get("/admin", response_class=HTMLResponse)
+async def admin_dashboard(request: Request):
+    if ADMIN_PASSWORD and not get_admin_session(request):
+        return RedirectResponse("/admin/login", status_code=302)
+
+    users = load_users()
+
+    annotators = []
+    completed_users = 0
+    in_progress_users = 0
+    not_started_users = 0
+
+    for token, user in users.items():
+        result = load_result(token)
+        completed_queries = len(result.get("annotations", []))
+        num_queries = user["num_queries"]
+        progress_pct = int(completed_queries / num_queries * 100) if num_queries else 0
+
+        if completed_queries >= num_queries:
+            status = "completed"
+            completed_users += 1
+        elif completed_queries > 0 or result.get("pre_task_answers"):
+            status = "in_progress"
+            in_progress_users += 1
+        else:
+            status = "not_started"
+            not_started_users += 1
+
+        annotators.append({
+            "name": user["name"],
+            "token": token,
+            "num_queries": num_queries,
+            "completed_queries": completed_queries,
+            "progress_pct": progress_pct,
+            "status": status,
+        })
+
+    # Sort: in-progress first, then not started, then completed
+    status_order = {"in_progress": 0, "not_started": 1, "completed": 2}
+    annotators.sort(key=lambda a: (status_order[a["status"]], a["name"]))
+
+    return templates.TemplateResponse(request, "admin.html", {
+        "annotators": annotators,
+        "total_users": len(users),
+        "completed_users": completed_users,
+        "in_progress_users": in_progress_users,
+        "not_started_users": not_started_users,
+    })
+
+
+@app.post("/admin/api/add-user")
+async def admin_add_user(request: Request):
+    if ADMIN_PASSWORD and not get_admin_session(request):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    body = await request.json()
+    name = body.get("name", "").strip()
+    num_queries = body.get("num_queries", 3)
+
+    if not name:
+        raise HTTPException(status_code=400, detail="Name is required")
+    if not isinstance(num_queries, int) or num_queries < 1:
+        raise HTTPException(status_code=400, detail="num_queries must be a positive integer")
+
+    users = load_users()
+    token = generate_token()
+    while token in users:
+        token = generate_token()
+
+    user_num = len(users) + 1
+    users[token] = {
+        "user_id": f"user_{user_num:03d}",
+        "name": name,
+        "num_queries": num_queries,
+        "pre_task_questions": DEFAULT_QUESTIONS,
+    }
+    save_users(users)
+
+    return JSONResponse({"token": token, "name": name, "num_queries": num_queries})
 
 
 @app.post("/logout")
