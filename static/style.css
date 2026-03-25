@@ -363,6 +363,7 @@ textarea.error, input[type=text].error { border-color: var(--color-error); outli
 }
 .admin-top-row h1 { margin-bottom: 0.25rem; }
 .admin-top-row .subtitle { margin-bottom: 0; }
+.admin-actions { display: flex; gap: 0.5rem; align-items: flex-start; }
 
 .add-user-form {
   background: var(--color-bg);
