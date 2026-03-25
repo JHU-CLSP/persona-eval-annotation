@@ -178,3 +178,18 @@ scripts/
   create_users.py         CLI for managing annotator tokens
   prepare_data.py         Data preparation for POTATO format
 ```
+
+## Deployment (Railway)
+
+The app is configured for deployment on [Railway](https://railway.app/) via GitHub integration.
+
+1. Push the repo to GitHub.
+2. Create a new project on Railway and connect the GitHub repo.
+3. Add environment variables in the Railway dashboard:
+   - `TOGETHER_API_KEY` (required)
+   - `SECRET_KEY` (recommended — set a random string for production sessions)
+   - `ADMIN_PASSWORD` (recommended — protects the admin dashboard)
+   - See `.env.example` for the full list of optional variables.
+4. Railway will auto-detect the Python app and deploy using the `Procfile`.
+
+Railway provides a persistent filesystem, so `data/users.json` and `data/results/` persist across restarts and redeploys.
