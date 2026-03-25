@@ -114,6 +114,8 @@
   const QUERY_INDEX = {{ query_index }};
   let currentQuery = '';
   let summaries = {};
+  let summaryMetadata = {};
+  let paperIds = [];
   let round1AB = null;
   let round1CD = null;
   let finalWinner = null;
@@ -145,6 +147,8 @@
       const data = await res.json();
       currentQuery = query;
       summaries = data.summaries;
+      summaryMetadata = data.metadata || {};
+      paperIds = data.paper_ids || [];
       showTournament();
     } catch (err) {
       document.getElementById('query-error').textContent = 'Error generating summaries. Please try again.';
@@ -249,6 +253,8 @@
           query_index: QUERY_INDEX,
           query: currentQuery,
           summaries: summaries,
+          metadata: summaryMetadata,
+          paper_ids: paperIds,
           round1_ab: round1AB,
           round1_cd: round1CD,
           final: finalWinner,
