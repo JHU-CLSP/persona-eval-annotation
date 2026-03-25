@@ -19,12 +19,14 @@
       {
         "id": "domain",
         "type": "textarea",
-        "text": "What subject area do you work or study in?"
+        "text": "What subject area do you work or study in?",
+        "placeholder": "e.g., Molecular biology, cardiology, environmental science, astrophysics"
       },
       {
         "id": "info_needs",
         "type": "textarea",
-        "text": "What do you do in your role, and what kind of information do you regularly need to look up or stay current on?"
+        "text": "What do you do in your role, and what kind of information do you regularly need to look up or stay current on?",
+        "placeholder": "e.g., I run clinical trials and regularly look up drug interactions, recent FDA approvals, and trial methodology papers"
       }
     ]
   }

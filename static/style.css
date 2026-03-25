@@ -144,6 +144,7 @@ input[type=text]:focus, input[type=email]:focus, textarea:focus {
 .question-label { font-size: 0.95rem; font-weight: 500; margin-bottom: 0.75rem; }
 .radio-group { display: flex; flex-direction: column; gap: 0.5rem; }
 .radio-group.error .radio-option { border-color: var(--color-error); }
+textarea.error, input[type=text].error { border-color: var(--color-error); outline: none; }
 .radio-option {
   display: flex;
   align-items: center;
