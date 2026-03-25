@@ -1,15 +1,35 @@
+import logging
 import os
 import random
 
+import requests
 from semanticscholar import SemanticScholar
 from together import Together
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Clients
 # ---------------------------------------------------------------------------
 
-sch = SemanticScholar(api_key=os.environ.get("SEMANTIC_SCHOLAR_API_KEY"))
-together_client = Together(api_key=os.environ.get("TOGETHER_API_KEY"))
+# Lazy-initialise clients to avoid import-time errors (uvloop conflict,
+# missing API keys in dev, etc.).
+_sch = None
+_together = None
+
+
+def _get_sch() -> SemanticScholar:
+    global _sch
+    if _sch is None:
+        _sch = SemanticScholar(api_key=os.environ.get("SEMANTIC_SCHOLAR_API_KEY"))
+    return _sch
+
+
+def _get_together() -> Together:
+    global _together
+    if _together is None:
+        _together = Together(api_key=os.environ.get("TOGETHER_API_KEY"))
+    return _together
 
 # Two models to compare — override via environment variables if desired.
 MODEL_1 = os.environ.get("RAG_MODEL_1", "meta-llama/Meta-Llama-3-8B-Instruct-Lite")
@@ -17,14 +37,20 @@ MODEL_2 = os.environ.get("RAG_MODEL_2", "mistralai/Mistral-Small-24B-Instruct-25
 
 DEFAULT_NUM_PAPERS = int(os.environ.get("RAG_NUM_PAPERS", "10"))
 
+# Retrieval backend: "semantic_scholar" (default) or "openalex"
+RETRIEVAL_API = os.environ.get("RAG_RETRIEVAL_API", "semantic_scholar")
+
+OPENALEX_EMAIL = os.environ.get("OPENALEX_EMAIL", "")
+
 # ---------------------------------------------------------------------------
 # Retrieval
 # ---------------------------------------------------------------------------
 
 
-def get_scientific_papers(query: str, limit: int = DEFAULT_NUM_PAPERS) -> list[dict]:
+def _search_semantic_scholar(query: str, limit: int) -> list[dict]:
     """Search Semantic Scholar and return paper metadata."""
-    results = sch.search_paper(
+    logger.info("Searching Semantic Scholar: query=%r, limit=%d", query, limit)
+    results = _get_sch().search_paper(
         query,
         limit=limit,
         fields=["paperId", "title", "abstract", "venue", "year"],
@@ -39,7 +65,60 @@ def get_scientific_papers(query: str, limit: int = DEFAULT_NUM_PAPERS) -> list[d
             "year": item.year,
             "venue": item.venue,
         })
+    logger.info("Retrieved %d papers from Semantic Scholar", len(papers))
     return papers
+
+
+def _search_openalex(query: str, limit: int) -> list[dict]:
+    """Search OpenAlex and return paper metadata."""
+    logger.info("Searching OpenAlex: query=%r, limit=%d", query, limit)
+    params = {
+        "search": query,
+        "per_page": limit,
+        "select": "id,title,abstract_inverted_index,primary_location,publication_year",
+    }
+    if OPENALEX_EMAIL:
+        params["mailto"] = OPENALEX_EMAIL
+    resp = requests.get("https://api.openalex.org/works", params=params, timeout=30)
+    resp.raise_for_status()
+    data = resp.json()
+
+    papers = []
+    for work in data.get("results", []):
+        abstract = _reconstruct_abstract(work.get("abstract_inverted_index"))
+        venue = ""
+        primary = work.get("primary_location") or {}
+        source = primary.get("source") or {}
+        venue = source.get("display_name", "")
+
+        papers.append({
+            "paperId": work.get("id", ""),
+            "title": work.get("title", ""),
+            "abstract": abstract or "No abstract available.",
+            "year": work.get("publication_year"),
+            "venue": venue,
+        })
+    logger.info("Retrieved %d papers from OpenAlex", len(papers))
+    return papers
+
+
+def _reconstruct_abstract(inverted_index: dict | None) -> str:
+    """Reconstruct plain text from an OpenAlex abstract_inverted_index."""
+    if not inverted_index:
+        return ""
+    word_positions: list[tuple[int, str]] = []
+    for word, positions in inverted_index.items():
+        for pos in positions:
+            word_positions.append((pos, word))
+    word_positions.sort()
+    return " ".join(word for _, word in word_positions)
+
+
+def get_scientific_papers(query: str, limit: int = DEFAULT_NUM_PAPERS) -> list[dict]:
+    """Search for papers using the configured retrieval API."""
+    if RETRIEVAL_API == "openalex":
+        return _search_openalex(query, limit)
+    return _search_semantic_scholar(query, limit)
 
 
 # ---------------------------------------------------------------------------
@@ -110,13 +189,22 @@ def generate_summary(
     pre_question_info: dict | None = None,
 ) -> str:
     """Generate a single summary using a TogetherAI model."""
+    has_pq = pre_question_info is not None
+    logger.info("Generating summary: model=%s, has_pre_question=%s", model, has_pq)
     user_prompt = _build_prompt(query, papers, pre_question_info)
-    response = together_client.chat.completions.create(
+    response = _get_together().chat.completions.create(
         model=model,
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_prompt},
         ],
+    )
+    usage = response.usage
+    logger.info(
+        "Summary generated: model=%s, prompt_tokens=%d, completion_tokens=%d",
+        model,
+        usage.prompt_tokens,
+        usage.completion_tokens,
     )
     return response.choices[0].message.content
 
@@ -141,6 +229,13 @@ def generate_all_summaries(
         {"model": MODEL_2, "has_pre_question": True},
     ]
 
+    logger.info(
+        "Generating all summaries: query=%r, num_papers=%d, has_pre_question=%s",
+        query,
+        len(papers),
+        pre_question_info is not None,
+    )
+
     summaries_list = []
     for v in variants:
         pq = pre_question_info if v["has_pre_question"] else None
@@ -162,4 +257,8 @@ def generate_all_summaries(
         }
 
     paper_ids = [p["paperId"] for p in papers]
+    logger.info(
+        "Label assignment: %s",
+        {label: f"{meta['model']} (pq={meta['has_pre_question']})" for label, meta in metadata.items()},
+    )
     return {"summaries": summaries, "metadata": metadata, "paper_ids": paper_ids}

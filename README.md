@@ -8,6 +8,26 @@ An annotation platform for evaluating RAG-generated summaries through pairwise t
 pip install -r requirements.txt
 ```
 
+## Environment Variables
+
+### Required
+
+| Variable | Description |
+|----------|-------------|
+| `TOGETHER_API_KEY` | API key for [TogetherAI](https://www.together.ai/). Used for summary generation. |
+
+### Optional
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SEMANTIC_SCHOLAR_API_KEY` | *(none)* | API key for Semantic Scholar. Not required, but recommended for higher rate limits. |
+| `OPENALEX_EMAIL` | *(none)* | Email for OpenAlex polite pool (higher rate limits). Only used when `RAG_RETRIEVAL_API=openalex`. |
+| `RAG_RETRIEVAL_API` | `semantic_scholar` | Retrieval backend. Set to `openalex` to use the OpenAlex API instead of Semantic Scholar. |
+| `RAG_MODEL_1` | `meta-llama/Meta-Llama-3-8B-Instruct-Lite` | First TogetherAI model for summary generation. |
+| `RAG_MODEL_2` | `mistralai/Mistral-Small-24B-Instruct-2501` | Second TogetherAI model for summary generation. |
+| `RAG_NUM_PAPERS` | `10` | Number of papers to retrieve per query. |
+| `ADMIN_PASSWORD` | *(none)* | Password for the admin dashboard. When not set, the dashboard is open (no login required). |
+
 ## Running the Server
 
 ```bash
@@ -18,7 +38,18 @@ Then visit `http://localhost:8001`.
 
 ## Managing Annotators
 
-Each annotator receives a unique token (no passwords). Tokens and per-user configuration live in `data/users.json`.
+Each annotator receives a unique token (no passwords). Tokens and per-user configuration live in `data/users.json`. Users can be added dynamically through the admin dashboard or the CLI — no server restart needed.
+
+### Admin Dashboard
+
+Visit `/admin` to access the dashboard. From here you can:
+
+- **Monitor progress** — see which annotators have completed their queries, which are in progress, and which haven't started
+- **Add annotators** — create new users on the fly with the "Add Annotator" button
+
+When `ADMIN_PASSWORD` is set, the dashboard requires login at `/admin/login`. When unset, the dashboard is open (useful for local development).
+
+### CLI
 
 **List existing users:**
 
@@ -55,19 +86,16 @@ Share the generated token with the annotator — they enter it on the login page
 
 Progress is saved after each query, so annotators can close and resume later.
 
-## Connecting a Real RAG System
+## RAG Pipeline
 
-The mock RAG function is in `app.py` (`mock_rag()`). Replace it with your API call:
+The RAG system (`rag.py`) has two stages:
 
-```python
-def mock_rag(query: str) -> dict:
-    # Replace with your RAG API call, e.g.:
-    # response = requests.post("https://your-rag-api/search", json={"query": query})
-    # return response.json()  # must return {"A": "...", "B": "...", "C": "...", "D": "..."}
-    ...
-```
+1. **Retrieval** — Fetches paper abstracts from Semantic Scholar (default) or OpenAlex, controlled by `RAG_RETRIEVAL_API`.
+2. **Generation** — Produces 4 summaries using two TogetherAI models, each with two prompt variants:
+   - Without user background info
+   - With user background info (from pre-task questions)
 
-The function must return a dict with keys `"A"`, `"B"`, `"C"`, `"D"` mapping to summary strings.
+Labels A–D are randomly shuffled per query so annotators cannot infer which model or variant produced a summary. Model identity, prompt variant, and paper IDs are stored as metadata alongside each annotation.
 
 ## Data Storage
 
@@ -83,14 +111,20 @@ Results are saved as flat files in `data/results/`:
   "user_id": "user_001",
   "token": "annotator-alpha-001",
   "pre_task_answers": {
-    "expertise": "Intermediate",
-    "domain": "Science & Technology"
+    "role": "Researcher - Graduate (PhD or Master's)",
+    "domain": "Machine Learning",
+    "info_needs": "..."
   },
   "annotations": [
     {
       "query_index": 0,
       "query": "user query text",
       "summaries": {"A": "...", "B": "...", "C": "...", "D": "..."},
+      "metadata": {
+        "A": {"model": "meta-llama/Meta-Llama-3-8B-Instruct-Lite", "has_pre_question": false},
+        "B": {"model": "mistralai/Mistral-Small-24B-Instruct-2501", "has_pre_question": true}
+      },
+      "paper_ids": ["abc123", "def456"],
       "round1_ab": "A",
       "round1_cd": "C",
       "final": "A",
@@ -126,12 +160,15 @@ Example:
 
 ```
 app.py                    FastAPI application
+rag.py                    RAG pipeline (retrieval + generation)
 templates/
   base.html               Shared layout
   start.html              Token login page
   questions.html           Pre-task background questions
   query.html              Query input + tournament UI
   done.html               Completion page
+  admin.html              Admin dashboard
+  admin_login.html        Admin login page
 static/
   style.css               Styles
 data/

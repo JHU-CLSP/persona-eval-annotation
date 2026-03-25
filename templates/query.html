@@ -164,10 +164,10 @@
     document.getElementById('step-tournament').style.display = 'block';
     document.getElementById('display-query').textContent = currentQuery;
 
-    document.getElementById('text-A').textContent = summaries.A;
-    document.getElementById('text-B').textContent = summaries.B;
-    document.getElementById('text-C').textContent = summaries.C;
-    document.getElementById('text-D').textContent = summaries.D;
+    document.getElementById('text-A').innerHTML = marked.parse(summaries.A);
+    document.getElementById('text-B').innerHTML = marked.parse(summaries.B);
+    document.getElementById('text-C').innerHTML = marked.parse(summaries.C);
+    document.getElementById('text-D').innerHTML = marked.parse(summaries.D);
 
     // Reset state
     round1AB = null;
@@ -225,8 +225,8 @@
     const rightLabel = round1CD;
     document.getElementById('label-final-left').textContent = 'Summary ' + leftLabel;
     document.getElementById('label-final-right').textContent = 'Summary ' + rightLabel;
-    document.getElementById('text-final-left').textContent = summaries[leftLabel];
-    document.getElementById('text-final-right').textContent = summaries[rightLabel];
+    document.getElementById('text-final-left').innerHTML = marked.parse(summaries[leftLabel]);
+    document.getElementById('text-final-right').innerHTML = marked.parse(summaries[rightLabel]);
 
     setTimeout(() => goToRound(3), 400);
   }
