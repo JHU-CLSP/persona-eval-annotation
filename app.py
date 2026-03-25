@@ -1,12 +1,11 @@
 import json
 import csv
 import os
-import random
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from rag import get_scientific_papers, generate_summary
+from rag import generate_all_summaries, get_scientific_papers
 
 from fastapi import FastAPI, Request, Response, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
@@ -75,12 +74,15 @@ def _write_csv(token: str, data: dict) -> None:
     fieldnames = [
         "user_id", "token", "query_index", "query",
         "summary_a", "summary_b", "summary_c", "summary_d",
-        "round1_ab", "round1_cd", "final", "timestamp"
+        "model_a", "model_b", "model_c", "model_d",
+        "has_pq_a", "has_pq_b", "has_pq_c", "has_pq_d",
+        "round1_ab", "round1_cd", "final", "timestamp",
     ]
     with open(path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         for ann in annotations:
+            meta = ann.get("metadata", {})
             writer.writerow({
                 "user_id": data.get("user_id", ""),
                 "token": token,
@@ -90,6 +92,14 @@ def _write_csv(token: str, data: dict) -> None:
                 "summary_b": ann.get("summaries", {}).get("B", ""),
                 "summary_c": ann.get("summaries", {}).get("C", ""),
                 "summary_d": ann.get("summaries", {}).get("D", ""),
+                "model_a": meta.get("A", {}).get("model", ""),
+                "model_b": meta.get("B", {}).get("model", ""),
+                "model_c": meta.get("C", {}).get("model", ""),
+                "model_d": meta.get("D", {}).get("model", ""),
+                "has_pq_a": meta.get("A", {}).get("has_pre_question", ""),
+                "has_pq_b": meta.get("B", {}).get("has_pre_question", ""),
+                "has_pq_c": meta.get("C", {}).get("has_pre_question", ""),
+                "has_pq_d": meta.get("D", {}).get("has_pre_question", ""),
                 "round1_ab": ann.get("round1_ab", ""),
                 "round1_cd": ann.get("round1_cd", ""),
                 "final": ann.get("final", ""),
@@ -97,55 +107,16 @@ def _write_csv(token: str, data: dict) -> None:
             })
 
 
-def call_rag_api(query: str) -> dict:
-    # --- Execution ---
-    retrieved_papers = get_scientific_papers(query)
+def call_rag(query: str, pre_question_info: dict | None = None) -> dict:
+    """Retrieve papers and generate 4 summaries (2 models × 2 prompt variants).
 
-    if retrieved_papers:
-        summary = generate_summary(query, retrieved_papers)
-        print("\n--- Research Summary ---\n")
-        print(summary)
-    else:
-        print("No papers found.")
-
-def mock_rag(query: str) -> dict:
+    Returns dict with "summaries" (A-D) and "metadata" (label → model/variant info).
     """
-    Mock RAG system. Returns 4 distinct summaries for a query.
-    Replace this function with a real API call when ready.
-    """
-    templates_list = [
-        (
-            "This summary focuses on the core factual elements of '{query}'. "
-            "It presents a concise overview of the main topic, highlighting key "
-            "data points and established findings in a neutral, objective tone."
-        ),
-        (
-            "Addressing '{query}' from a broader perspective, this summary "
-            "synthesizes multiple sources to provide a comprehensive view. "
-            "It emphasizes contextual relationships and underlying patterns "
-            "that connect the major themes."
-        ),
-        (
-            "This summary distills the essential information about '{query}' "
-            "into actionable insights. It prioritizes practical implications "
-            "and real-world applications, making complex information accessible "
-            "to a general audience."
-        ),
-        (
-            "Examining '{query}' through an analytical lens, this summary "
-            "critically evaluates the evidence and presents a nuanced account "
-            "of the topic. It acknowledges areas of uncertainty and competing "
-            "interpretations where relevant."
-        ),
-    ]
-    labels = ["A", "B", "C", "D"]
-    # Shuffle so label assignment varies per query
-    shuffled = templates_list[:]
-    random.shuffle(shuffled)
-    return {
-        label: tmpl.format(query=query)
-        for label, tmpl in zip(labels, shuffled)
-    }
+    papers = get_scientific_papers(query)
+    if not papers:
+        raise HTTPException(status_code=502, detail="No papers found for this query")
+    result = generate_all_summaries(query, papers, pre_question_info)
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -257,8 +228,17 @@ async def rag_endpoint(request: Request):
     query = body.get("query", "").strip()
     if not query:
         raise HTTPException(status_code=400, detail="Query is required")
-    summaries = mock_rag(query)
-    return JSONResponse({"summaries": summaries})
+
+    # Load user's pre-task answers to pass to the personalized prompt variants
+    result = load_result(token)
+    pre_question_info = result.get("pre_task_answers")
+
+    rag_result = call_rag(query, pre_question_info)
+    return JSONResponse({
+        "summaries": rag_result["summaries"],
+        "metadata": rag_result["metadata"],
+        "paper_ids": rag_result["paper_ids"],
+    })
 
 
 @app.post("/api/save-annotation")
@@ -291,6 +271,8 @@ async def save_annotation(request: Request):
         "query_index": body["query_index"],
         "query": body["query"],
         "summaries": body["summaries"],
+        "metadata": body.get("metadata", {}),
+        "paper_ids": body.get("paper_ids", []),
         "round1_ab": body["round1_ab"],
         "round1_cd": body["round1_cd"],
         "final": body["final"],
