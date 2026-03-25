@@ -1,9 +1,16 @@
 import json
 import csv
+import logging
 import os
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+    force=True,
+)
 
 from rag import generate_all_summaries, get_scientific_papers
 

@@ -294,6 +294,32 @@ textarea.error, input[type=text].error { border-color: var(--color-error); outli
   line-height: 1.6;
   color: var(--color-text);
 }
+.summary-text h1, .summary-text h2, .summary-text h3,
+.summary-text h4, .summary-text h5, .summary-text h6 {
+  margin-top: 0.8em;
+  margin-bottom: 0.4em;
+  font-size: 1em;
+  font-weight: 600;
+}
+.summary-text p {
+  margin-bottom: 0.5em;
+}
+.summary-text ul, .summary-text ol {
+  margin: 0.4em 0;
+  padding-left: 1.4em;
+}
+.summary-text li {
+  margin-bottom: 0.2em;
+}
+.summary-text strong {
+  font-weight: 600;
+}
+.summary-text code {
+  font-size: 0.85em;
+  background: var(--color-bg);
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+}
 .select-indicator {
   display: none;
   position: absolute;
