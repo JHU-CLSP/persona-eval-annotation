@@ -32,8 +32,9 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "annotation-platform-secret-key-change
 SESSION_COOKIE = "session_token"
 ADMIN_COOKIE = "admin_token"
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
-USERS_FILE = Path("data/users.json")
-RESULTS_DIR = Path("data/results")
+DATA_DIR = Path(os.environ.get("DATA_DIR", "data"))
+USERS_FILE = DATA_DIR / "users.json"
+RESULTS_DIR = DATA_DIR / "results"
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
 signer = URLSafeTimedSerializer(SECRET_KEY)
