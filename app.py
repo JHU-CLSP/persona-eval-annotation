@@ -26,7 +26,7 @@ app = FastAPI()
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 
-SECRET_KEY = "annotation-platform-secret-key-change-in-production"
+SECRET_KEY = os.environ.get("SECRET_KEY", "annotation-platform-secret-key-change-in-production")
 SESSION_COOKIE = "session_token"
 ADMIN_COOKIE = "admin_token"
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
