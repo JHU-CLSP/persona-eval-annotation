@@ -1,9 +1,11 @@
+import io
 import json
 import csv
 import logging
 import os
 import secrets
 import string
+import zipfile
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -17,7 +19,7 @@ logging.basicConfig(
 from rag import generate_all_summaries, get_scientific_papers
 
 from fastapi import FastAPI, Request, Response, Form, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
@@ -478,6 +480,32 @@ async def admin_add_user(request: Request):
     save_users(users)
 
     return JSONResponse({"token": token, "name": name, "num_queries": num_queries})
+
+
+@app.get("/admin/export")
+async def admin_export(request: Request):
+    """Download all results and user config as a ZIP file."""
+    if ADMIN_PASSWORD and not get_admin_session(request):
+        return RedirectResponse("/admin/login", status_code=302)
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        # Include users.json
+        if USERS_FILE.exists():
+            zf.write(USERS_FILE, "users.json")
+
+        # Include all result files
+        for path in sorted(RESULTS_DIR.glob("*")):
+            if path.is_file():
+                zf.write(path, f"results/{path.name}")
+
+    buf.seek(0)
+    timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+    return StreamingResponse(
+        buf,
+        media_type="application/zip",
+        headers={"Content-Disposition": f"attachment; filename=annotations_{timestamp}.zip"},
+    )
 
 
 @app.post("/logout")
