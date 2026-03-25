@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Complete — Summary Annotation{% endblock %}
+{% block content %}
+<div class="card done-card">
+  <div class="done-icon">&#10003;</div>
+  <h2>All Done!</h2>
+  <p class="subtitle">
+    Thank you, {{ user.name }}. You have successfully completed all {{ num_completed }} annotation queries.
+  </p>
+  <p>Your responses have been saved. You may now close this window.</p>
+  <p class="hint">If you need to review or restart, please contact the study coordinator with your token.</p>
+  <form method="post" action="/logout">
+    <button type="submit" class="btn btn-ghost">Log out</button>
+  </form>
+</div>
+{% endblock %}

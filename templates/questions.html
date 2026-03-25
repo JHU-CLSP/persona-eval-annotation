@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Background Questions — Summary Annotation{% endblock %}
+{% block header_actions %}
+<form method="post" action="/logout" style="display:inline">
+  <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
+</form>
+{% endblock %}
+{% block content %}
+<div class="card questions-card">
+  <div class="progress-bar-wrap">
+    <div class="progress-label">Step 1 of 3 — Background Questions</div>
+    <div class="progress-track"><div class="progress-fill" style="width: 33%"></div></div>
+  </div>
+
+  <h2>Before We Begin</h2>
+  <p class="subtitle">Please answer these short questions about your background. This helps us interpret the annotation results.</p>
+
+  <form method="post" action="/submit-questions" id="questions-form">
+    {% for q in questions %}
+    <div class="question-block">
+      <label class="question-label">{{ loop.index }}. {{ q.text }}</label>
+
+      {% if q.type == "radio" %}
+      <div class="radio-group">
+        {% for opt in q.options %}
+        <label class="radio-option">
+          <input type="radio" name="{{ q.id }}" value="{{ opt }}" />
+          <span>{{ opt }}</span>
+        </label>
+        {% endfor %}
+      </div>
+
+      {% elif q.type == "textarea" %}
+      <textarea name="{{ q.id }}" rows="3" placeholder="Optional — leave blank if not applicable"></textarea>
+
+      {% elif q.type == "text" %}
+      <input type="text" name="{{ q.id }}" placeholder="Your answer" />
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    <div class="form-footer">
+      <button type="submit" class="btn btn-primary">Continue to Annotation &rarr;</button>
+    </div>
+  </form>
+</div>
+
+<script>
+// Require radio answers before submit (textareas are optional)
+document.getElementById('questions-form').addEventListener('submit', function(e) {
+  const radios = this.querySelectorAll('.radio-group');
+  for (const group of radios) {
+    const name = group.querySelector('input[type=radio]').name;
+    const checked = group.querySelector('input[type=radio]:checked');
+    if (!checked) {
+      e.preventDefault();
+      group.classList.add('error');
+      group.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    } else {
+      group.classList.remove('error');
+    }
+  }
+});
+</script>
+{% endblock %}
