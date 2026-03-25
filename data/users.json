@@ -1,0 +1,31 @@
+{
+  "annotator-v2rkyu4j": {
+    "user_id": "user_004",
+    "name": "test-user-0",
+    "num_queries": 3,
+    "pre_task_questions": [
+      {
+        "id": "role",
+        "type": "radio",
+        "text": "What best describes your current role?",
+        "options": [
+          "Researcher - Post graduate (Post-doc, professor, etc.)",
+          "Researcher - Graduate (PhD or Master's)",
+          "Practitioner of science (doctor, nurse, etc.)",
+          "Undergraduate student",
+          "Science enthusiast (non-professional)"
+        ]
+      },
+      {
+        "id": "domain",
+        "type": "textarea",
+        "text": "What subject area do you work or study in?"
+      },
+      {
+        "id": "info_needs",
+        "type": "textarea",
+        "text": "What do you do in your role, and what kind of information do you regularly need to look up or stay current on?"
+      }
+    ]
+  }
+}

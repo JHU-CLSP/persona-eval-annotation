@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block title %}Query {{ query_index + 1 }} — Summary Annotation{% endblock %}
+{% block header_actions %}
+<div class="header-progress">Query {{ query_index + 1 }} of {{ num_queries }}</div>
+<form method="post" action="/logout" style="display:inline">
+  <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
+</form>
+{% endblock %}
+{% block content %}
+
+<!-- Progress bar -->
+<div class="top-progress">
+  <div class="progress-track">
+    <div class="progress-fill" style="width: {{ ((query_index) / num_queries * 100) | int }}%"></div>
+  </div>
+  <div class="progress-label">{{ query_index }} of {{ num_queries }} queries completed</div>
+</div>
+
+<!-- Step 1: Query input -->
+<div id="step-query" class="card step-card active">
+  <div class="step-header">
+    <div class="step-badge">Step 2 of 3</div>
+    <h2>Enter Your Query</h2>
+    <p class="subtitle">Type a search query. The system will generate 4 summaries for you to compare.</p>
+  </div>
+  <div class="query-input-wrap">
+    <textarea id="query-input" rows="3" placeholder="Type your query here…" maxlength="500"></textarea>
+    <div class="char-count"><span id="char-count">0</span>/500</div>
+  </div>
+  <div class="form-footer">
+    <button id="submit-query-btn" class="btn btn-primary" onclick="submitQuery()">Generate Summaries &rarr;</button>
+  </div>
+  <div id="query-error" class="alert alert-error" style="display:none">Please enter a query before continuing.</div>
+  <div id="query-loading" class="loading-indicator" style="display:none">
+    <div class="spinner"></div> Generating summaries…
+  </div>
+</div>
+
+<!-- Step 2: Tournament -->
+<div id="step-tournament" class="card step-card" style="display:none">
+  <div class="step-header">
+    <div class="step-badge">Step 3 of 3</div>
+    <h2>Compare Summaries</h2>
+    <p class="subtitle">Your query: <strong id="display-query"></strong></p>
+  </div>
+
+  <!-- Round indicators -->
+  <div class="round-nav">
+    <div class="round-pill active" id="pill-1" onclick="goToRound(1)">Round 1A</div>
+    <div class="round-pill" id="pill-2" onclick="goToRound(2)">Round 1B</div>
+    <div class="round-pill" id="pill-3" onclick="goToRound(3)">Final</div>
+  </div>
+
+  <!-- Round 1A: A vs B -->
+  <div id="round-1" class="round-section">
+    <p class="round-label">Which summary is better?</p>
+    <div class="summary-grid">
+      <div class="summary-card" id="card-A" onclick="selectRound1AB('A')">
+        <div class="summary-label">Summary A</div>
+        <div class="summary-text" id="text-A"></div>
+        <div class="select-indicator">&#10003; Selected</div>
+      </div>
+      <div class="summary-card" id="card-B" onclick="selectRound1AB('B')">
+        <div class="summary-label">Summary B</div>
+        <div class="summary-text" id="text-B"></div>
+        <div class="select-indicator">&#10003; Selected</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Round 1B: C vs D -->
+  <div id="round-2" class="round-section" style="display:none">
+    <p class="round-label">Which summary is better?</p>
+    <div class="summary-grid">
+      <div class="summary-card" id="card-C" onclick="selectRound1CD('C')">
+        <div class="summary-label">Summary C</div>
+        <div class="summary-text" id="text-C"></div>
+        <div class="select-indicator">&#10003; Selected</div>
+      </div>
+      <div class="summary-card" id="card-D" onclick="selectRound1CD('D')">
+        <div class="summary-label">Summary D</div>
+        <div class="summary-text" id="text-D"></div>
+        <div class="select-indicator">&#10003; Selected</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Final round -->
+  <div id="round-3" class="round-section" style="display:none">
+    <p class="round-label">Final: Which summary is the best overall?</p>
+    <div class="summary-grid">
+      <div class="summary-card" id="card-final-left" onclick="selectFinal('left')">
+        <div class="summary-label" id="label-final-left"></div>
+        <div class="summary-text" id="text-final-left"></div>
+        <div class="select-indicator">&#10003; Selected</div>
+      </div>
+      <div class="summary-card" id="card-final-right" onclick="selectFinal('right')">
+        <div class="summary-label" id="label-final-right"></div>
+        <div class="summary-text" id="text-final-right"></div>
+        <div class="select-indicator">&#10003; Selected</div>
+      </div>
+    </div>
+    <div class="form-footer">
+      <button id="submit-annotation-btn" class="btn btn-primary" onclick="submitAnnotation()" disabled>
+        Submit &amp; Continue &rarr;
+      </button>
+    </div>
+  </div>
+
+  <button class="btn btn-ghost btn-sm back-btn" onclick="backToQuery()">&#8592; Change query</button>
+</div>
+
+<script>
+  const QUERY_INDEX = {{ query_index }};
+  let currentQuery = '';
+  let summaries = {};
+  let round1AB = null;
+  let round1CD = null;
+  let finalWinner = null;
+  let finalWinnerLabel = null;
+
+  // Char counter
+  const queryInput = document.getElementById('query-input');
+  queryInput.addEventListener('input', () => {
+    document.getElementById('char-count').textContent = queryInput.value.length;
+  });
+
+  async function submitQuery() {
+    const query = queryInput.value.trim();
+    if (!query) {
+      document.getElementById('query-error').style.display = 'block';
+      return;
+    }
+    document.getElementById('query-error').style.display = 'none';
+    document.getElementById('submit-query-btn').disabled = true;
+    document.getElementById('query-loading').style.display = 'flex';
+
+    try {
+      const res = await fetch('/api/rag', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query }),
+      });
+      if (!res.ok) throw new Error('RAG request failed');
+      const data = await res.json();
+      currentQuery = query;
+      summaries = data.summaries;
+      showTournament();
+    } catch (err) {
+      document.getElementById('query-error').textContent = 'Error generating summaries. Please try again.';
+      document.getElementById('query-error').style.display = 'block';
+      document.getElementById('submit-query-btn').disabled = false;
+    } finally {
+      document.getElementById('query-loading').style.display = 'none';
+    }
+  }
+
+  function showTournament() {
+    document.getElementById('step-query').style.display = 'none';
+    document.getElementById('step-tournament').style.display = 'block';
+    document.getElementById('display-query').textContent = currentQuery;
+
+    document.getElementById('text-A').textContent = summaries.A;
+    document.getElementById('text-B').textContent = summaries.B;
+    document.getElementById('text-C').textContent = summaries.C;
+    document.getElementById('text-D').textContent = summaries.D;
+
+    // Reset state
+    round1AB = null;
+    round1CD = null;
+    finalWinner = null;
+    resetCards(['card-A', 'card-B', 'card-C', 'card-D', 'card-final-left', 'card-final-right']);
+    goToRound(1);
+  }
+
+  function backToQuery() {
+    document.getElementById('step-tournament').style.display = 'none';
+    document.getElementById('step-query').style.display = 'block';
+    document.getElementById('submit-query-btn').disabled = false;
+  }
+
+  function goToRound(n) {
+    document.getElementById('round-1').style.display = n === 1 ? 'block' : 'none';
+    document.getElementById('round-2').style.display = n === 2 ? 'block' : 'none';
+    document.getElementById('round-3').style.display = n === 3 ? 'block' : 'none';
+    ['pill-1', 'pill-2', 'pill-3'].forEach((id, i) => {
+      document.getElementById(id).classList.toggle('active', i + 1 === n);
+    });
+  }
+
+  function resetCards(ids) {
+    ids.forEach(id => document.getElementById(id).classList.remove('selected'));
+  }
+
+  function selectRound1AB(choice) {
+    round1AB = choice;
+    // Invalidate later rounds if user changes mind
+    round1CD = null;
+    finalWinner = null;
+    resetCards(['card-C', 'card-D', 'card-final-left', 'card-final-right']);
+    document.getElementById('submit-annotation-btn').disabled = true;
+
+    resetCards(['card-A', 'card-B']);
+    document.getElementById('card-' + choice).classList.add('selected');
+
+    // Auto-advance after brief delay
+    setTimeout(() => goToRound(2), 400);
+  }
+
+  function selectRound1CD(choice) {
+    round1CD = choice;
+    finalWinner = null;
+    resetCards(['card-final-left', 'card-final-right']);
+    document.getElementById('submit-annotation-btn').disabled = true;
+
+    resetCards(['card-C', 'card-D']);
+    document.getElementById('card-' + choice).classList.add('selected');
+
+    // Set up final round with the two winners
+    const leftLabel = round1AB;
+    const rightLabel = round1CD;
+    document.getElementById('label-final-left').textContent = 'Summary ' + leftLabel;
+    document.getElementById('label-final-right').textContent = 'Summary ' + rightLabel;
+    document.getElementById('text-final-left').textContent = summaries[leftLabel];
+    document.getElementById('text-final-right').textContent = summaries[rightLabel];
+
+    setTimeout(() => goToRound(3), 400);
+  }
+
+  function selectFinal(side) {
+    finalWinner = side === 'left' ? round1AB : round1CD;
+    finalWinnerLabel = side;
+    resetCards(['card-final-left', 'card-final-right']);
+    document.getElementById('card-final-' + side).classList.add('selected');
+    document.getElementById('submit-annotation-btn').disabled = false;
+  }
+
+  async function submitAnnotation() {
+    if (!round1AB || !round1CD || !finalWinner) return;
+
+    document.getElementById('submit-annotation-btn').disabled = true;
+    document.getElementById('submit-annotation-btn').textContent = 'Saving…';
+
+    try {
+      const res = await fetch('/api/save-annotation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query_index: QUERY_INDEX,
+          query: currentQuery,
+          summaries: summaries,
+          round1_ab: round1AB,
+          round1_cd: round1CD,
+          final: finalWinner,
+        }),
+      });
+      if (!res.ok) throw new Error('Save failed');
+      const data = await res.json();
+      if (data.completed) {
+        window.location.href = '/done';
+      } else {
+        window.location.href = '/annotate';
+      }
+    } catch (err) {
+      document.getElementById('submit-annotation-btn').disabled = false;
+      document.getElementById('submit-annotation-btn').textContent = 'Submit & Continue →';
+      alert('Error saving annotation. Please try again.');
+    }
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Login — Summary Annotation{% endblock %}
+{% block content %}
+<div class="card login-card">
+  <h1>Welcome</h1>
+  <p class="subtitle">Enter your annotator token to begin the task.</p>
+
+  {% if error %}
+  <div class="alert alert-error">{{ error }}</div>
+  {% endif %}
+
+  <form method="post" action="/login">
+    <label for="token">Annotator Token</label>
+    <input
+      type="text"
+      id="token"
+      name="token"
+      placeholder="e.g. annotator-alpha-001"
+      autocomplete="off"
+      required
+    />
+    <button type="submit" class="btn btn-primary">Start Annotation</button>
+  </form>
+
+  <p class="hint">Your token was provided by the study coordinator. Contact them if you don't have one.</p>
+</div>
+{% endblock %}
