@@ -2,15 +2,20 @@ import os
 from semanticscholar import SemanticScholar
 from openai import OpenAI
 
-# Initialize clients
-# If you have an API key for Semantic Scholar, pass it: SemanticScholar(api_key='YOUR_KEY')
-sch = SemanticScholar()
-client = OpenAI(api_key="YOUR_OPENAI_API_KEY")
+# Lazy-initialize to avoid nest_asyncio conflicts with uvloop at import time
+_sch = None
+client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY", "YOUR_OPENAI_API_KEY"))
+
+def _get_sch():
+    global _sch
+    if _sch is None:
+        _sch = SemanticScholar()
+    return _sch
 
 def get_scientific_papers(query, limit=3):
     """Searches Semantic Scholar and returns paper titles and abstracts."""
     print(f"Searching for: {query}...")
-    
+    sch = _get_sch()
     # We request specific fields: title and abstract are crucial for RAG
     results = sch.search_paper(query, limit=limit, fields=['title', 'abstract', 'venue', 'year'])
     

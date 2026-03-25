@@ -24,17 +24,17 @@
       <div class="radio-group">
         {% for opt in q.options %}
         <label class="radio-option">
-          <input type="radio" name="{{ q.id }}" value="{{ opt }}" />
+          <input type="radio" name="{{ q.id }}" value="{{ opt }}" required />
           <span>{{ opt }}</span>
         </label>
         {% endfor %}
       </div>
 
       {% elif q.type == "textarea" %}
-      <textarea name="{{ q.id }}" rows="3" placeholder="Optional — leave blank if not applicable"></textarea>
+      <textarea name="{{ q.id }}" rows="3" placeholder="{{ q.placeholder if q.placeholder else 'Your answer' }}" required></textarea>
 
       {% elif q.type == "text" %}
-      <input type="text" name="{{ q.id }}" placeholder="Your answer" />
+      <input type="text" name="{{ q.id }}" placeholder="{{ q.placeholder if q.placeholder else 'Your answer' }}" required />
       {% endif %}
     </div>
     {% endfor %}
@@ -46,11 +46,10 @@
 </div>
 
 <script>
-// Require radio answers before submit (textareas are optional)
 document.getElementById('questions-form').addEventListener('submit', function(e) {
+  // Validate radio groups
   const radios = this.querySelectorAll('.radio-group');
   for (const group of radios) {
-    const name = group.querySelector('input[type=radio]').name;
     const checked = group.querySelector('input[type=radio]:checked');
     if (!checked) {
       e.preventDefault();
@@ -59,6 +58,19 @@ document.getElementById('questions-form').addEventListener('submit', function(e)
       return;
     } else {
       group.classList.remove('error');
+    }
+  }
+  // Validate textareas and text inputs
+  const textFields = this.querySelectorAll('textarea[required], input[type=text][required]');
+  for (const field of textFields) {
+    if (!field.value.trim()) {
+      e.preventDefault();
+      field.classList.add('error');
+      field.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      field.focus();
+      return;
+    } else {
+      field.classList.remove('error');
     }
   }
 });
