@@ -47,6 +47,20 @@ def startup():
     init_db()
 
 
+@app.get("/healthz")
+async def healthz():
+    """Lightweight health check for Railway."""
+    from database import engine
+    from sqlalchemy import text
+
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return {"status": "ok"}
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
