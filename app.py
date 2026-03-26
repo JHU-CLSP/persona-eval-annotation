@@ -175,6 +175,12 @@ async def annotate(request: Request):
 
     result = load_result(token)
 
+    # If intro not yet acknowledged, show intro page
+    if not result.get("intro_seen"):
+        return templates.TemplateResponse(request, "intro.html", {
+            "user": user,
+        })
+
     # If pre-task questions not yet answered, show questions page
     if not result.get("pre_task_answers"):
         return templates.TemplateResponse(request, "questions.html", {
@@ -202,6 +208,20 @@ async def annotate(request: Request):
         "rag_attempts": rag_attempts,
         "max_rag_attempts": MAX_RAG_ATTEMPTS,
     })
+
+
+@app.post("/acknowledge-intro")
+async def acknowledge_intro(request: Request):
+    token = get_session(request)
+    if not token:
+        return RedirectResponse("/", status_code=302)
+    user = get_user(token)
+    if not user:
+        return RedirectResponse("/", status_code=302)
+    result = load_result(token)
+    result["intro_seen"] = True
+    save_result(token, result)
+    return RedirectResponse("/annotate", status_code=302)
 
 
 @app.post("/submit-questions")
@@ -268,6 +288,7 @@ async def rag_endpoint(request: Request):
         "summaries": rag_result["summaries"],
         "metadata": rag_result["metadata"],
         "paper_ids": rag_result["paper_ids"],
+        "sources": rag_result["sources"],
     })
 
 

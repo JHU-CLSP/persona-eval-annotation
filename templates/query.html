@@ -118,10 +118,48 @@
   let summaries = {};
   let summaryMetadata = {};
   let paperIds = [];
+  let sources = [];
   let round1AB = null;
   let round1CD = null;
   let finalWinner = null;
   let finalWinnerLabel = null;
+
+  function addCitationTooltips(container) {
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    while (walker.nextNode()) textNodes.push(walker.currentNode);
+
+    for (const node of textNodes) {
+      const parts = node.textContent.split(/(\[\d+\])/g);
+      if (parts.length <= 1) continue;
+
+      const frag = document.createDocumentFragment();
+      for (const part of parts) {
+        const m = part.match(/^\[(\d+)\]$/);
+        if (m) {
+          const idx = parseInt(m[1], 10) - 1;
+          const src = sources[idx];
+          if (src) {
+            const span = document.createElement('span');
+            span.className = 'citation-ref';
+            span.textContent = part;
+            const tip = document.createElement('span');
+            tip.className = 'citation-tooltip';
+            tip.innerHTML =
+              '<strong>' + src.title + (src.year ? ' (' + src.year + ')' : '') + '</strong>' +
+              '<br><br>' + src.abstract;
+            span.appendChild(tip);
+            frag.appendChild(span);
+          } else {
+            frag.appendChild(document.createTextNode(part));
+          }
+        } else {
+          frag.appendChild(document.createTextNode(part));
+        }
+      }
+      node.parentNode.replaceChild(frag, node);
+    }
+  }
 
   // Char counter
   const queryInput = document.getElementById('query-input');
@@ -159,6 +197,7 @@
       summaries = data.summaries;
       summaryMetadata = data.metadata || {};
       paperIds = data.paper_ids || [];
+      sources = data.sources || [];
       showTournament();
     } catch (err) {
       document.getElementById('query-error').textContent = 'Error generating summaries. Please try again.';
@@ -178,6 +217,9 @@
     document.getElementById('text-B').innerHTML = marked.parse(summaries.B);
     document.getElementById('text-C').innerHTML = marked.parse(summaries.C);
     document.getElementById('text-D').innerHTML = marked.parse(summaries.D);
+
+    // Add citation tooltips to all summary text areas
+    document.querySelectorAll('.summary-text').forEach(addCitationTooltips);
 
     // Hide "Change query" button if no attempts remain
     const changeBtn = document.getElementById('change-query-btn');
