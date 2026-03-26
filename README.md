@@ -28,6 +28,7 @@ pip install -r requirements.txt
 | `RAG_MODEL_2` | `mistralai/Mistral-Small-24B-Instruct-2501` | Second TogetherAI model for summary generation. |
 | `RAG_NUM_PAPERS` | `10` | Number of papers to retrieve per query. |
 | `ADMIN_PASSWORD` | *(none)* | Password for the admin dashboard. When not set, the dashboard is open (no login required). |
+| `DATA_DIR` | `data` | Base directory for `users.json` and `results/`. Set to a mounted volume path (e.g. `/data`) for persistent storage on Railway. |
 | `SECRET_KEY` | *(default)* | Secret key for signing session cookies. Set a random string in production. |
 
 ## Local PostgreSQL Setup
