@@ -1,20 +1,24 @@
 """
-create_users.py — Generate annotator tokens and populate data/users.json
+create_users.py — Generate annotator tokens and populate the database.
+
+Requires DATABASE_URL environment variable to be set.
 
 Usage:
-    python scripts/create_users.py --count 5 --queries 3
-    python scripts/create_users.py --add --name "Jane Doe" --queries 4
-    python scripts/create_users.py --list
+    python scripts/create_users.py generate --count 5 --queries 3
+    python scripts/create_users.py add --name "Jane Doe" --queries 4
+    python scripts/create_users.py list
 """
 
 import argparse
-import json
 import secrets
 import string
 import sys
 from pathlib import Path
 
-USERS_FILE = Path("data/users.json")
+# Add project root to path so we can import database module
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from database import init_db, add_user, load_users, user_exists
 
 DEFAULT_QUESTIONS = [
     {
@@ -22,12 +26,12 @@ DEFAULT_QUESTIONS = [
         "type": "radio",
         "text": "What best describes your current role?",
         "options": [
-                    "Researcher - Post graduate (Post-doc, professor, etc.)", 
-                    "Researcher - Graduate (PhD or Master's)",
-                    "Practitioner of science (doctor, nurse, etc.)", 
-                    "Undergraduate student",
-                    "Science enthusiast (non-professional)"
-                    ]
+            "Researcher - Post graduate (Post-doc, professor, etc.)",
+            "Researcher - Graduate (PhD or Master's)",
+            "Practitioner of science (doctor, nurse, etc.)",
+            "Undergraduate student",
+            "Science enthusiast (non-professional)",
+        ],
     },
     {
         "id": "domain",
@@ -50,34 +54,6 @@ def generate_token(prefix: str = "annotator") -> str:
     return f"{prefix}-{suffix}"
 
 
-def load_users() -> dict:
-    if USERS_FILE.exists():
-        with open(USERS_FILE) as f:
-            return json.load(f)
-    return {}
-
-
-def save_users(users: dict) -> None:
-    USERS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(USERS_FILE, "w") as f:
-        json.dump(users, f, indent=2)
-
-
-def add_user(users: dict, name: str, num_queries: int, questions: list) -> str:
-    token = generate_token()
-    # Ensure uniqueness
-    while token in users:
-        token = generate_token()
-    user_num = len(users) + 1
-    users[token] = {
-        "user_id": f"user_{user_num:03d}",
-        "name": name,
-        "num_queries": num_queries,
-        "pre_task_questions": questions,
-    }
-    return token
-
-
 def main():
     parser = argparse.ArgumentParser(description="Manage annotator tokens")
     sub = parser.add_subparsers(dest="command")
@@ -88,9 +64,9 @@ def main():
     gen.add_argument("--queries", type=int, default=3, help="Number of queries per user")
 
     # Add one user
-    add = sub.add_parser("add", help="Add a single annotator")
-    add.add_argument("--name", required=True, help="Annotator name")
-    add.add_argument("--queries", type=int, default=3, help="Number of queries")
+    add_cmd = sub.add_parser("add", help="Add a single annotator")
+    add_cmd.add_argument("--name", required=True, help="Annotator name")
+    add_cmd.add_argument("--queries", type=int, default=3, help="Number of queries")
 
     # List users
     sub.add_parser("list", help="List all annotator tokens")
@@ -101,21 +77,29 @@ def main():
         parser.print_help()
         sys.exit(0)
 
+    init_db()
     users = load_users()
 
     if args.command == "generate":
         new_tokens = []
         for i in range(args.count):
-            token = add_user(users, f"Annotator {len(users) + 1}", args.queries, DEFAULT_QUESTIONS)
-            new_tokens.append(token)
-        save_users(users)
+            token = generate_token()
+            while user_exists(token):
+                token = generate_token()
+            user_num = len(users) + len(new_tokens) + 1
+            name = f"Annotator {user_num}"
+            add_user(token, f"user_{user_num:03d}", name, args.queries, DEFAULT_QUESTIONS)
+            new_tokens.append((token, args.queries))
         print(f"Created {args.count} users:")
-        for t in new_tokens:
-            print(f"  {t}  ({users[t]['num_queries']} queries)")
+        for t, q in new_tokens:
+            print(f"  {t}  ({q} queries)")
 
     elif args.command == "add":
-        token = add_user(users, args.name, args.queries, DEFAULT_QUESTIONS)
-        save_users(users)
+        token = generate_token()
+        while user_exists(token):
+            token = generate_token()
+        user_num = len(users) + 1
+        add_user(token, f"user_{user_num:03d}", args.name, args.queries, DEFAULT_QUESTIONS)
         print(f"Created user '{args.name}':")
         print(f"  Token:   {token}")
         print(f"  Queries: {args.queries}")
