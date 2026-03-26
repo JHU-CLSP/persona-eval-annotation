@@ -27,6 +27,7 @@ pip install -r requirements.txt
 | `RAG_MODEL_2` | `mistralai/Mistral-Small-24B-Instruct-2501` | Second TogetherAI model for summary generation. |
 | `RAG_NUM_PAPERS` | `10` | Number of papers to retrieve per query. |
 | `ADMIN_PASSWORD` | *(none)* | Password for the admin dashboard. When not set, the dashboard is open (no login required). |
+| `DATA_DIR` | `data` | Base directory for `users.json` and `results/`. Set to a mounted volume path (e.g. `/data`) for persistent storage on Railway. |
 
 ## Running the Server
 
@@ -192,4 +193,6 @@ The app is configured for deployment on [Railway](https://railway.app/) via GitH
    - See `.env.example` for the full list of optional variables.
 4. Railway will auto-detect the Python app and deploy using the `Procfile`.
 
-Railway provides a persistent filesystem, so `data/users.json` and `data/results/` persist across restarts and redeploys.
+**Persistent storage:** Railway's filesystem is ephemeral across redeploys. To persist data, attach a [Railway Volume](https://docs.railway.app/reference/volumes):
+1. In your service settings, add a volume with mount path `/data`.
+2. Set the `DATA_DIR` environment variable to `/data`.

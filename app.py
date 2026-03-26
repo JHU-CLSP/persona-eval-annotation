@@ -1,13 +1,8 @@
-import io
-import json
-import csv
 import logging
 import os
 import secrets
 import string
-import zipfile
-from datetime import datetime
-from pathlib import Path
+from datetime import datetime, timezone
 from typing import Optional
 
 logging.basicConfig(
@@ -17,6 +12,17 @@ logging.basicConfig(
 )
 
 from rag import generate_all_summaries, get_scientific_papers
+from database import (
+    init_db,
+    get_user,
+    load_users,
+    add_user,
+    count_users,
+    user_exists,
+    load_result,
+    save_result,
+    generate_export_zip,
+)
 
 from fastapi import FastAPI, Request, Response, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, StreamingResponse
@@ -39,27 +45,18 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "annotation-platform-secret-key-change
 SESSION_COOKIE = "session_token"
 ADMIN_COOKIE = "admin_token"
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
-USERS_FILE = Path("data/users.json")
-RESULTS_DIR = Path("data/results")
-RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
 signer = URLSafeTimedSerializer(SECRET_KEY)
+
+
+@app.on_event("startup")
+def startup():
+    init_db()
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-def load_users() -> dict:
-    with open(USERS_FILE) as f:
-        return json.load(f)
-
-
-def save_users(users: dict) -> None:
-    USERS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(USERS_FILE, "w") as f:
-        json.dump(users, f, indent=2)
-
 
 def generate_token(prefix: str = "annotator") -> str:
     alphabet = string.ascii_lowercase + string.digits
@@ -111,62 +108,6 @@ def set_session(response: Response, token: str) -> None:
     response.set_cookie(SESSION_COOKIE, signed, httponly=True, samesite="lax")
 
 
-def load_result(token: str) -> dict:
-    path = RESULTS_DIR / f"{token}.json"
-    if path.exists():
-        with open(path) as f:
-            return json.load(f)
-    return {}
-
-
-def save_result(token: str, data: dict) -> None:
-    path = RESULTS_DIR / f"{token}.json"
-    with open(path, "w") as f:
-        json.dump(data, f, indent=2)
-    _write_csv(token, data)
-
-
-def _write_csv(token: str, data: dict) -> None:
-    path = RESULTS_DIR / f"{token}.csv"
-    annotations = data.get("annotations", [])
-    if not annotations:
-        return
-    fieldnames = [
-        "user_id", "token", "query_index", "query",
-        "summary_a", "summary_b", "summary_c", "summary_d",
-        "model_a", "model_b", "model_c", "model_d",
-        "has_pq_a", "has_pq_b", "has_pq_c", "has_pq_d",
-        "round1_ab", "round1_cd", "final", "timestamp",
-    ]
-    with open(path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        for ann in annotations:
-            meta = ann.get("metadata", {})
-            writer.writerow({
-                "user_id": data.get("user_id", ""),
-                "token": token,
-                "query_index": ann.get("query_index", ""),
-                "query": ann.get("query", ""),
-                "summary_a": ann.get("summaries", {}).get("A", ""),
-                "summary_b": ann.get("summaries", {}).get("B", ""),
-                "summary_c": ann.get("summaries", {}).get("C", ""),
-                "summary_d": ann.get("summaries", {}).get("D", ""),
-                "model_a": meta.get("A", {}).get("model", ""),
-                "model_b": meta.get("B", {}).get("model", ""),
-                "model_c": meta.get("C", {}).get("model", ""),
-                "model_d": meta.get("D", {}).get("model", ""),
-                "has_pq_a": meta.get("A", {}).get("has_pre_question", ""),
-                "has_pq_b": meta.get("B", {}).get("has_pre_question", ""),
-                "has_pq_c": meta.get("C", {}).get("has_pre_question", ""),
-                "has_pq_d": meta.get("D", {}).get("has_pre_question", ""),
-                "round1_ab": ann.get("round1_ab", ""),
-                "round1_cd": ann.get("round1_cd", ""),
-                "final": ann.get("final", ""),
-                "timestamp": ann.get("timestamp", ""),
-            })
-
-
 def call_rag(query: str, pre_question_info: dict | None = None) -> dict:
     """Retrieve papers and generate 4 summaries (2 models × 2 prompt variants).
 
@@ -186,18 +127,15 @@ def call_rag(query: str, pre_question_info: dict | None = None) -> dict:
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
     token = get_session(request)
-    if token:
-        users = load_users()
-        if token in users:
-            return RedirectResponse("/annotate", status_code=302)
+    if token and get_user(token):
+        return RedirectResponse("/annotate", status_code=302)
     return templates.TemplateResponse(request, "start.html")
 
 
 @app.post("/login")
 async def login(request: Request, token: str = Form(...)):
-    users = load_users()
     token = token.strip()
-    if token not in users:
+    if not get_user(token):
         return templates.TemplateResponse(
             request,
             "start.html",
@@ -214,8 +152,7 @@ async def annotate(request: Request):
     token = get_session(request)
     if not token:
         return RedirectResponse("/", status_code=302)
-    users = load_users()
-    user = users.get(token)
+    user = get_user(token)
     if not user:
         return RedirectResponse("/", status_code=302)
 
@@ -252,8 +189,7 @@ async def submit_questions(request: Request):
     token = get_session(request)
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    users = load_users()
-    user = users.get(token)
+    user = get_user(token)
     if not user:
         raise HTTPException(status_code=401, detail="Invalid token")
 
@@ -306,8 +242,7 @@ async def save_annotation(request: Request):
     token = get_session(request)
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    users = load_users()
-    user = users.get(token)
+    user = get_user(token)
     if not user:
         raise HTTPException(status_code=401, detail="Invalid token")
 
@@ -336,7 +271,7 @@ async def save_annotation(request: Request):
         "round1_ab": body["round1_ab"],
         "round1_cd": body["round1_cd"],
         "final": body["final"],
-        "timestamp": datetime.utcnow().isoformat() + "Z",
+        "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     }
 
     # Update or append (handle re-submissions of same index)
@@ -356,8 +291,7 @@ async def done(request: Request):
     token = get_session(request)
     if not token:
         return RedirectResponse("/", status_code=302)
-    users = load_users()
-    user = users.get(token)
+    user = get_user(token)
     if not user:
         return RedirectResponse("/", status_code=302)
     result = load_result(token)
@@ -472,19 +406,12 @@ async def admin_add_user(request: Request):
     if not isinstance(num_queries, int) or num_queries < 1:
         raise HTTPException(status_code=400, detail="num_queries must be a positive integer")
 
-    users = load_users()
     token = generate_token()
-    while token in users:
+    while user_exists(token):
         token = generate_token()
 
-    user_num = len(users) + 1
-    users[token] = {
-        "user_id": f"user_{user_num:03d}",
-        "name": name,
-        "num_queries": num_queries,
-        "pre_task_questions": DEFAULT_QUESTIONS,
-    }
-    save_users(users)
+    user_num = count_users() + 1
+    add_user(token, f"user_{user_num:03d}", name, num_queries, DEFAULT_QUESTIONS)
 
     return JSONResponse({"token": token, "name": name, "num_queries": num_queries})
 
@@ -495,19 +422,8 @@ async def admin_export(request: Request):
     if ADMIN_PASSWORD and not get_admin_session(request):
         return RedirectResponse("/admin/login", status_code=302)
 
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        # Include users.json
-        if USERS_FILE.exists():
-            zf.write(USERS_FILE, "users.json")
-
-        # Include all result files
-        for path in sorted(RESULTS_DIR.glob("*")):
-            if path.is_file():
-                zf.write(path, f"results/{path.name}")
-
-    buf.seek(0)
-    timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+    buf = generate_export_zip()
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     return StreamingResponse(
         buf,
         media_type="application/zip",
