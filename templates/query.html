@@ -107,11 +107,13 @@
     </div>
   </div>
 
-  <button class="btn btn-ghost btn-sm back-btn" onclick="backToQuery()">&#8592; Change query</button>
+  <button class="btn btn-ghost btn-sm back-btn" id="change-query-btn" onclick="backToQuery()">&#8592; Change query</button>
 </div>
 
 <script>
   const QUERY_INDEX = {{ query_index }};
+  const MAX_RAG_ATTEMPTS = {{ max_rag_attempts }};
+  let ragAttempts = {{ rag_attempts }};
   let currentQuery = '';
   let summaries = {};
   let summaryMetadata = {};
@@ -141,10 +143,18 @@
       const res = await fetch('/api/rag', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query }),
+        body: JSON.stringify({ query, query_index: QUERY_INDEX }),
       });
+      if (res.status === 429) {
+        const errData = await res.json();
+        document.getElementById('query-error').textContent = errData.detail || 'You have used all your attempts for this query.';
+        document.getElementById('query-error').style.display = 'block';
+        document.getElementById('submit-query-btn').disabled = true;
+        return;
+      }
       if (!res.ok) throw new Error('RAG request failed');
       const data = await res.json();
+      ragAttempts++;
       currentQuery = query;
       summaries = data.summaries;
       summaryMetadata = data.metadata || {};
@@ -168,6 +178,14 @@
     document.getElementById('text-B').innerHTML = marked.parse(summaries.B);
     document.getElementById('text-C').innerHTML = marked.parse(summaries.C);
     document.getElementById('text-D').innerHTML = marked.parse(summaries.D);
+
+    // Hide "Change query" button if no attempts remain
+    const changeBtn = document.getElementById('change-query-btn');
+    if (ragAttempts >= MAX_RAG_ATTEMPTS) {
+      changeBtn.style.display = 'none';
+    } else {
+      changeBtn.style.display = '';
+    }
 
     // Reset state
     round1AB = null;

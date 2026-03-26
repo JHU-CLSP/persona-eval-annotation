@@ -95,6 +95,16 @@ annotations_table = Table(
     UniqueConstraint("token", "query_index"),
 )
 
+rag_attempts_table = Table(
+    "rag_attempts",
+    metadata_obj,
+    Column("id", Integer, primary_key=True),
+    Column("token", String(50), ForeignKey("results.token"), nullable=False),
+    Column("query_index", Integer, nullable=False),
+    Column("attempt_count", Integer, nullable=False, default=0),
+    UniqueConstraint("token", "query_index"),
+)
+
 
 # ---------------------------------------------------------------------------
 # Initialization
@@ -275,6 +285,52 @@ def save_result(token: str, data: dict) -> None:
                     timestamp=ts,
                 )
             )
+
+
+# ---------------------------------------------------------------------------
+# RAG attempt tracking
+# ---------------------------------------------------------------------------
+
+
+def get_rag_attempts(token: str, query_index: int) -> int:
+    """Return the number of RAG attempts for a given token and query index."""
+    with engine.connect() as conn:
+        row = conn.execute(
+            select(rag_attempts_table.c.attempt_count).where(
+                (rag_attempts_table.c.token == token)
+                & (rag_attempts_table.c.query_index == query_index)
+            )
+        ).fetchone()
+    return row.attempt_count if row else 0
+
+
+def increment_rag_attempts(token: str, query_index: int) -> int:
+    """Increment and return the RAG attempt count for a given token and query index."""
+    with engine.begin() as conn:
+        row = conn.execute(
+            select(rag_attempts_table.c.attempt_count).where(
+                (rag_attempts_table.c.token == token)
+                & (rag_attempts_table.c.query_index == query_index)
+            )
+        ).fetchone()
+        if row:
+            new_count = row.attempt_count + 1
+            conn.execute(
+                update(rag_attempts_table)
+                .where(
+                    (rag_attempts_table.c.token == token)
+                    & (rag_attempts_table.c.query_index == query_index)
+                )
+                .values(attempt_count=new_count)
+            )
+        else:
+            new_count = 1
+            conn.execute(
+                insert(rag_attempts_table).values(
+                    token=token, query_index=query_index, attempt_count=1
+                )
+            )
+    return new_count
 
 
 # ---------------------------------------------------------------------------

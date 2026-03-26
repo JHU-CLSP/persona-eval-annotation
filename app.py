@@ -22,6 +22,8 @@ from database import (
     load_result,
     save_result,
     generate_export_zip,
+    get_rag_attempts,
+    increment_rag_attempts,
 )
 
 from fastapi import FastAPI, Request, Response, Form, HTTPException
@@ -45,6 +47,7 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "annotation-platform-secret-key-change
 SESSION_COOKIE = "session_token"
 ADMIN_COOKIE = "admin_token"
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+MAX_RAG_ATTEMPTS = int(os.environ.get("MAX_RAG_ATTEMPTS", "3"))
 
 signer = URLSafeTimedSerializer(SECRET_KEY)
 
@@ -177,10 +180,13 @@ async def annotate(request: Request):
             save_result(token, result)
         return RedirectResponse("/done", status_code=302)
 
+    rag_attempts = get_rag_attempts(token, query_index)
     return templates.TemplateResponse(request, "query.html", {
         "user": user,
         "query_index": query_index,
         "num_queries": num_queries,
+        "rag_attempts": rag_attempts,
+        "max_rag_attempts": MAX_RAG_ATTEMPTS,
     })
 
 
@@ -225,11 +231,25 @@ async def rag_endpoint(request: Request):
     if not query:
         raise HTTPException(status_code=400, detail="Query is required")
 
-    # Load user's pre-task answers to pass to the personalized prompt variants
+    # Determine current query index
     result = load_result(token)
+    query_index = body.get("query_index")
+    if query_index is None:
+        query_index = len(result.get("annotations", []))
+
+    # Enforce per-query retry limit
+    current_attempts = get_rag_attempts(token, query_index)
+    if current_attempts >= MAX_RAG_ATTEMPTS:
+        return JSONResponse(
+            {"detail": "You have used all your attempts for this query. Please evaluate the summaries you have."},
+            status_code=429,
+        )
+
+    # Load user's pre-task answers to pass to the personalized prompt variants
     pre_question_info = result.get("pre_task_answers")
 
     rag_result = call_rag(query, pre_question_info)
+    increment_rag_attempts(token, query_index)
     return JSONResponse({
         "summaries": rag_result["summaries"],
         "metadata": rag_result["metadata"],
