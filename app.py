@@ -43,10 +43,10 @@ async def health_check():
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 
-SECRET_KEY = os.environ.get("SECRET_KEY", "annotation-platform-secret-key-change-in-production")
+SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 SESSION_COOKIE = "session_token"
 ADMIN_COOKIE = "admin_token"
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
 MAX_RAG_ATTEMPTS = int(os.environ.get("MAX_RAG_ATTEMPTS", "3"))
 
 signer = URLSafeTimedSerializer(SECRET_KEY)
@@ -353,8 +353,6 @@ def get_admin_session(request: Request) -> bool:
 
 @app.get("/admin/login", response_class=HTMLResponse)
 async def admin_login_page(request: Request):
-    if not ADMIN_PASSWORD:
-        return RedirectResponse("/admin", status_code=302)
     if get_admin_session(request):
         return RedirectResponse("/admin", status_code=302)
     return templates.TemplateResponse(request, "admin_login.html")
@@ -362,8 +360,6 @@ async def admin_login_page(request: Request):
 
 @app.post("/admin/login")
 async def admin_login(request: Request, password: str = Form(...)):
-    if not ADMIN_PASSWORD:
-        return RedirectResponse("/admin", status_code=302)
     if password != ADMIN_PASSWORD:
         return templates.TemplateResponse(
             request,
@@ -379,7 +375,7 @@ async def admin_login(request: Request, password: str = Form(...)):
 
 @app.get("/admin", response_class=HTMLResponse)
 async def admin_dashboard(request: Request):
-    if ADMIN_PASSWORD and not get_admin_session(request):
+    if not get_admin_session(request):
         return RedirectResponse("/admin/login", status_code=302)
 
     users = load_users()
@@ -429,7 +425,7 @@ async def admin_dashboard(request: Request):
 
 @app.post("/admin/api/add-user")
 async def admin_add_user(request: Request):
-    if ADMIN_PASSWORD and not get_admin_session(request):
+    if not get_admin_session(request):
         raise HTTPException(status_code=401, detail="Not authenticated")
     body = await request.json()
     name = body.get("name", "").strip()
@@ -453,7 +449,7 @@ async def admin_add_user(request: Request):
 @app.get("/admin/export")
 async def admin_export(request: Request):
     """Download all results and user config as a ZIP file."""
-    if ADMIN_PASSWORD and not get_admin_session(request):
+    if not get_admin_session(request):
         return RedirectResponse("/admin/login", status_code=302)
 
     buf = generate_export_zip()
