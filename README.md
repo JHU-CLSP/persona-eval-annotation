@@ -15,6 +15,7 @@ pip install -r requirements.txt
 | Variable | Description |
 |----------|-------------|
 | `TOGETHER_API_KEY` | API key for [TogetherAI](https://www.together.ai/). Used for summary generation. |
+| `DATABASE_URL` | PostgreSQL connection string. Provided automatically by Railway's Postgres plugin. For local development see below. |
 
 ### Optional
 
@@ -28,6 +29,71 @@ pip install -r requirements.txt
 | `RAG_NUM_PAPERS` | `10` | Number of papers to retrieve per query. |
 | `ADMIN_PASSWORD` | *(none)* | Password for the admin dashboard. When not set, the dashboard is open (no login required). |
 | `DATA_DIR` | `data` | Base directory for `users.json` and `results/`. Set to a mounted volume path (e.g. `/data`) for persistent storage on Railway. |
+| `SECRET_KEY` | *(default)* | Secret key for signing session cookies. Set a random string in production. |
+
+## Local PostgreSQL Setup
+
+The app requires a PostgreSQL database. The easiest way to run one locally is with Docker.
+
+### Option A: Docker (recommended)
+
+```bash
+# Start a Postgres container
+docker run --name annotation-pg \
+  -e POSTGRES_USER=dev \
+  -e POSTGRES_PASSWORD=dev \
+  -e POSTGRES_DB=annotation \
+  -p 5432:5432 \
+  -d postgres:16
+```
+
+Then add this to your `.env`:
+
+```
+DATABASE_URL=postgresql://dev:dev@localhost:5432/annotation
+```
+
+To stop and remove the container later:
+
+```bash
+docker stop annotation-pg && docker rm annotation-pg
+```
+
+### Option B: Homebrew (macOS)
+
+```bash
+brew install postgresql@16
+brew services start postgresql@16
+createdb annotation
+```
+
+Then add this to your `.env`:
+
+```
+DATABASE_URL=postgresql://localhost:5432/annotation
+```
+
+### Connecting to the database
+
+To inspect the database directly:
+
+```bash
+# Docker
+docker exec -it annotation-pg psql -U dev -d annotation
+
+# Homebrew
+psql annotation
+```
+
+Useful commands once connected: `\dt` (list tables), `\d users` (describe a table), `SELECT * FROM users;`.
+
+### Migrating from flat files
+
+If you have existing data in `data/users.json` and `data/results/`, import it into the database:
+
+```bash
+python scripts/migrate_json_to_db.py
+```
 
 ## Running the Server
 
@@ -35,11 +101,13 @@ pip install -r requirements.txt
 uvicorn app:app --reload --port 8001
 ```
 
-Then visit `http://localhost:8001`.
+Tables are automatically created on startup. Then visit `http://localhost:8001`.
+
+You can verify the database connection at `http://localhost:8001/healthz`.
 
 ## Managing Annotators
 
-Each annotator receives a unique token (no passwords). Tokens and per-user configuration live in `data/users.json`. Users can be added dynamically through the admin dashboard or the CLI — no server restart needed.
+Each annotator receives a unique token (no passwords). Tokens and per-user configuration live in the `users` table in PostgreSQL. Users can be added dynamically through the admin dashboard or the CLI — no server restart needed.
 
 ### Admin Dashboard
 
@@ -100,45 +168,19 @@ Labels A–D are randomly shuffled per query so annotators cannot infer which mo
 
 ## Data Storage
 
-Results are saved as flat files in `data/results/`:
+All data is stored in PostgreSQL across three tables:
 
-- **`{token}.json`** — Full results including pre-task answers and all annotations with timestamps.
-- **`{token}.csv`** — Flat CSV with one row per query annotation.
+| Table | Description |
+|-------|-------------|
+| `users` | Annotator tokens, names, query counts, and pre-task question definitions (JSONB) |
+| `results` | Per-user result records with pre-task answers (JSONB) and completion status |
+| `annotations` | Individual query annotations with summaries, metadata, rankings, and timestamps |
 
-### JSON structure
-
-```json
-{
-  "user_id": "user_001",
-  "token": "annotator-alpha-001",
-  "pre_task_answers": {
-    "role": "Researcher - Graduate (PhD or Master's)",
-    "domain": "Machine Learning",
-    "info_needs": "..."
-  },
-  "annotations": [
-    {
-      "query_index": 0,
-      "query": "user query text",
-      "summaries": {"A": "...", "B": "...", "C": "...", "D": "..."},
-      "metadata": {
-        "A": {"model": "meta-llama/Meta-Llama-3-8B-Instruct-Lite", "has_pre_question": false},
-        "B": {"model": "mistralai/Mistral-Small-24B-Instruct-2501", "has_pre_question": true}
-      },
-      "paper_ids": ["abc123", "def456"],
-      "round1_ab": "A",
-      "round1_cd": "C",
-      "final": "A",
-      "timestamp": "2026-03-24T19:18:14.102112Z"
-    }
-  ],
-  "completed": false
-}
-```
+The admin dashboard export (`/admin/export`) generates a ZIP containing `users.json` and per-token `results/{token}.json` and `results/{token}.csv` files, preserving the same format as the previous flat-file storage.
 
 ## Customizing Pre-task Questions
 
-Edit the `pre_task_questions` array in `data/users.json`. Supported question types:
+Pre-task questions are stored as a JSONB array in the `users` table. They can be configured per user when adding annotators via the admin dashboard or CLI. Supported question types:
 
 | Type       | Description                        |
 |------------|------------------------------------|
@@ -161,6 +203,7 @@ Example:
 
 ```
 app.py                    FastAPI application
+database.py               PostgreSQL data layer (SQLAlchemy Core)
 rag.py                    RAG pipeline (retrieval + generation)
 templates/
   base.html               Shared layout
@@ -172,12 +215,9 @@ templates/
   admin_login.html        Admin login page
 static/
   style.css               Styles
-data/
-  users.json              Annotator tokens and configuration
-  results/                Per-user JSON and CSV results
 scripts/
   create_users.py         CLI for managing annotator tokens
-  prepare_data.py         Data preparation for POTATO format
+  migrate_json_to_db.py   Migrate flat-file data to PostgreSQL
 ```
 
 ## Deployment (Railway)
@@ -186,13 +226,12 @@ The app is configured for deployment on [Railway](https://railway.app/) via GitH
 
 1. Push the repo to GitHub.
 2. Create a new project on Railway and connect the GitHub repo.
-3. Add environment variables in the Railway dashboard:
+3. Add a **Postgres plugin** to the project — Railway will automatically set `DATABASE_URL`.
+4. Add environment variables in the Railway dashboard:
    - `TOGETHER_API_KEY` (required)
    - `SECRET_KEY` (recommended — set a random string for production sessions)
    - `ADMIN_PASSWORD` (recommended — protects the admin dashboard)
-   - See `.env.example` for the full list of optional variables.
-4. Railway will auto-detect the Python app and deploy using the `Procfile`.
+   - See `example.env` for the full list of optional variables.
+5. Railway will auto-detect the Python app and deploy using `railway.toml`.
 
-**Persistent storage:** Railway's filesystem is ephemeral across redeploys. To persist data, attach a [Railway Volume](https://docs.railway.app/reference/volumes):
-1. In your service settings, add a volume with mount path `/data`.
-2. Set the `DATA_DIR` environment variable to `/data`.
+Database tables are created automatically on first startup. A health check at `/healthz` verifies the database connection.
