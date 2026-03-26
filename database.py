@@ -73,6 +73,7 @@ results_table = Table(
     Column("token", String(50), ForeignKey("users.token"), unique=True, nullable=False),
     Column("user_id", String(20), nullable=False),
     Column("pre_task_answers", JSONB, server_default="{}"),
+    Column("intro_seen", Boolean, nullable=False, server_default="false"),
     Column("completed", Boolean, nullable=False, default=False),
     Column("created_at", DateTime, default=datetime.utcnow),
     Column("updated_at", DateTime, default=datetime.utcnow, onupdate=datetime.utcnow),
@@ -116,6 +117,18 @@ def init_db():
     if engine is None:
         raise RuntimeError("DATABASE_URL is not set")
     metadata_obj.create_all(engine)
+
+    # Add intro_seen column if missing (for databases created before this migration)
+    from sqlalchemy import inspect as sa_inspect, text
+    insp = sa_inspect(engine)
+    columns = [c["name"] for c in insp.get_columns("results")]
+    if "intro_seen" not in columns:
+        with engine.begin() as conn:
+            conn.execute(text(
+                "ALTER TABLE results ADD COLUMN intro_seen BOOLEAN NOT NULL DEFAULT false"
+            ))
+        log.info("Migrated: added intro_seen column to results table")
+
     log.info("Database tables verified/created")
 
 
@@ -228,6 +241,7 @@ def load_result(token: str) -> dict:
     return {
         "user_id": result_row.user_id,
         "token": token,
+        "intro_seen": result_row.intro_seen,
         "pre_task_answers": result_row.pre_task_answers or {},
         "annotations": annotations,
         "completed": result_row.completed,
@@ -246,6 +260,7 @@ def save_result(token: str, data: dict) -> None:
                 update(results_table)
                 .where(results_table.c.token == token)
                 .values(
+                    intro_seen=data.get("intro_seen", False),
                     pre_task_answers=data.get("pre_task_answers", {}),
                     completed=data.get("completed", False),
                     updated_at=datetime.now(timezone.utc),
@@ -256,6 +271,7 @@ def save_result(token: str, data: dict) -> None:
                 insert(results_table).values(
                     token=token,
                     user_id=data.get("user_id", ""),
+                    intro_seen=data.get("intro_seen", False),
                     pre_task_answers=data.get("pre_task_answers", {}),
                     completed=data.get("completed", False),
                 )

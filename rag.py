@@ -257,8 +257,12 @@ def generate_all_summaries(
         }
 
     paper_ids = [p["paperId"] for p in papers]
+    sources = [
+        {"title": p["title"], "abstract": p["abstract"], "year": p.get("year")}
+        for p in papers
+    ]
     logger.info(
         "Label assignment: %s",
         {label: f"{meta['model']} (pq={meta['has_pre_question']})" for label, meta in metadata.items()},
     )
-    return {"summaries": summaries, "metadata": metadata, "paper_ids": paper_ids}
+    return {"summaries": summaries, "metadata": metadata, "paper_ids": paper_ids, "sources": sources}

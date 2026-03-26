@@ -288,6 +288,7 @@ async def rag_endpoint(request: Request):
         "summaries": rag_result["summaries"],
         "metadata": rag_result["metadata"],
         "paper_ids": rag_result["paper_ids"],
+        "sources": rag_result["sources"],
     })
 
 
