@@ -123,6 +123,8 @@
   let round1CD = null;
   let finalWinner = null;
   let finalWinnerLabel = null;
+  let pageStartTime = null;
+  let ragTimeSeconds = null;
 
   function addCitationTooltips(container) {
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
@@ -197,6 +199,8 @@
       summaries = data.summaries;
       summaryMetadata = data.metadata || {};
       paperIds = data.paper_ids || [];
+      ragTimeSeconds = data.rag_time_seconds || null;
+      pageStartTime = Date.now();
       sources = data.sources || [];
       showTournament();
     } catch (err) {
@@ -318,6 +322,8 @@
           round1_ab: round1AB,
           round1_cd: round1CD,
           final: finalWinner,
+          page_time_seconds: pageStartTime ? Math.round((Date.now() - pageStartTime) / 1000 * 100) / 100 : null,
+          rag_time_seconds: ragTimeSeconds,
         }),
       });
       if (!res.ok) throw new Error('Save failed');

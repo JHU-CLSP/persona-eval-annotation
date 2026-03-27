@@ -20,6 +20,7 @@ from sqlalchemy import (
     Table,
     Column,
     Integer,
+    Float,
     String,
     Text,
     Boolean,
@@ -92,6 +93,8 @@ annotations_table = Table(
     Column("round1_ab", String(1), nullable=False),
     Column("round1_cd", String(1), nullable=False),
     Column("final", String(1), nullable=False),
+    Column("page_time_seconds", Float, nullable=True),
+    Column("rag_time_seconds", Float, nullable=True),
     Column("timestamp", DateTime, nullable=False),
     UniqueConstraint("token", "query_index"),
 )
@@ -235,6 +238,8 @@ def load_result(token: str) -> dict:
                 "round1_ab": a.round1_ab,
                 "round1_cd": a.round1_cd,
                 "final": a.final,
+                "page_time_seconds": a.page_time_seconds,
+                "rag_time_seconds": a.rag_time_seconds,
                 "timestamp": a.timestamp.isoformat() + "Z" if a.timestamp else "",
             }
         )
@@ -298,6 +303,8 @@ def save_result(token: str, data: dict) -> None:
                     round1_ab=ann["round1_ab"],
                     round1_cd=ann["round1_cd"],
                     final=ann["final"],
+                    page_time_seconds=ann.get("page_time_seconds"),
+                    rag_time_seconds=ann.get("rag_time_seconds"),
                     timestamp=ts,
                 )
             )
@@ -373,6 +380,8 @@ CSV_FIELDNAMES = [
     "round1_ab",
     "round1_cd",
     "final",
+    "page_time_seconds",
+    "rag_time_seconds",
     "timestamp",
 ]
 
@@ -409,6 +418,8 @@ def generate_csv_for_token(token: str) -> str:
                 "round1_ab": ann.get("round1_ab", ""),
                 "round1_cd": ann.get("round1_cd", ""),
                 "final": ann.get("final", ""),
+                "page_time_seconds": ann.get("page_time_seconds", ""),
+                "rag_time_seconds": ann.get("rag_time_seconds", ""),
                 "timestamp": ann.get("timestamp", ""),
             }
         )
