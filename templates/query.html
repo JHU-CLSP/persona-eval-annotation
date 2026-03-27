@@ -122,6 +122,8 @@
   let round1CD = null;
   let finalWinner = null;
   let finalWinnerLabel = null;
+  let pageStartTime = null;
+  let ragTimeSeconds = null;
 
   // Char counter
   const queryInput = document.getElementById('query-input');
@@ -159,6 +161,8 @@
       summaries = data.summaries;
       summaryMetadata = data.metadata || {};
       paperIds = data.paper_ids || [];
+      ragTimeSeconds = data.rag_time_seconds || null;
+      pageStartTime = Date.now();
       showTournament();
     } catch (err) {
       document.getElementById('query-error').textContent = 'Error generating summaries. Please try again.';
@@ -276,6 +280,8 @@
           round1_ab: round1AB,
           round1_cd: round1CD,
           final: finalWinner,
+          page_time_seconds: pageStartTime ? Math.round((Date.now() - pageStartTime) / 1000 * 100) / 100 : null,
+          rag_time_seconds: ragTimeSeconds,
         }),
       });
       if (!res.ok) throw new Error('Save failed');

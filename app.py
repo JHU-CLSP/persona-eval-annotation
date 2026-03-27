@@ -2,6 +2,7 @@ import logging
 import os
 import secrets
 import string
+import time
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -262,12 +263,15 @@ async def rag_endpoint(request: Request):
     # Load user's pre-task answers to pass to the personalized prompt variants
     pre_question_info = result.get("pre_task_answers")
 
+    start = time.time()
     rag_result = call_rag(query, pre_question_info)
+    rag_time_seconds = round(time.time() - start, 2)
     increment_rag_attempts(token, query_index)
     return JSONResponse({
         "summaries": rag_result["summaries"],
         "metadata": rag_result["metadata"],
         "paper_ids": rag_result["paper_ids"],
+        "rag_time_seconds": rag_time_seconds,
     })
 
 
@@ -305,6 +309,8 @@ async def save_annotation(request: Request):
         "round1_ab": body["round1_ab"],
         "round1_cd": body["round1_cd"],
         "final": body["final"],
+        "page_time_seconds": body.get("page_time_seconds"),
+        "rag_time_seconds": body.get("rag_time_seconds"),
         "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     }
 
