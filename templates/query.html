@@ -22,6 +22,7 @@
     <div class="step-badge">Step 2 of 3</div>
     <h2>Enter Your Query</h2>
     <p class="subtitle">Type a search query. The system will generate 4 summaries for you to compare.</p>
+    <p class="subtitle">The query should be relevant to scientific research. (E.g. "machine learning applications in healthcare" not "best restaurants in Baltimore")</p>
   </div>
   <div class="query-input-wrap">
     <textarea id="query-input" rows="3" placeholder="Type your query here…" maxlength="500"></textarea>
@@ -40,7 +41,8 @@
 <div id="step-tournament" class="card step-card" style="display:none">
   <div class="step-header">
     <div class="step-badge">Step 3 of 3</div>
-    <h2>Compare Summaries</h2>
+    <h2>Select the summary that best answers your query.</h2>
+    <p class="subtitle">Evaluate which summary best addresses your query, not the fidelity or the style.</p>
     <p class="subtitle">Your query: <strong id="display-query"></strong></p>
   </div>
 
@@ -53,7 +55,7 @@
 
   <!-- Round 1A: A vs B -->
   <div id="round-1" class="round-section">
-    <p class="round-label">Which summary is better?</p>
+    <p class="round-label">Which summary better answers your query?</p>
     <div class="summary-grid">
       <div class="summary-card" id="card-A" onclick="selectRound1AB('A')">
         <div class="summary-label">Summary A</div>
@@ -73,7 +75,7 @@
 
   <!-- Round 1B: C vs D -->
   <div id="round-2" class="round-section" style="display:none">
-    <p class="round-label">Which summary is better?</p>
+    <p class="round-label">Which summary better answers your query?</p>
     <div class="summary-grid">
       <div class="summary-card" id="card-C" onclick="selectRound1CD('C')">
         <div class="summary-label">Summary C</div>
