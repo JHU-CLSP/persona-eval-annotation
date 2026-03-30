@@ -12,7 +12,10 @@ logging.basicConfig(
     force=True,
 )
 
-from rag import generate_all_summaries, get_scientific_papers
+_DEBUG_UI_EARLY = os.environ.get("DEBUG_UI", "").lower() in ("1", "true", "yes")
+if not _DEBUG_UI_EARLY:
+    from rag import generate_all_summaries, get_scientific_papers
+
 from database import (
     init_db,
     get_user,
@@ -47,15 +50,26 @@ templates = Jinja2Templates(directory="templates")
 SECRET_KEY = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 SESSION_COOKIE = "session_token"
 ADMIN_COOKIE = "admin_token"
-ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
+DEBUG_UI = os.environ.get("DEBUG_UI", "").lower() in ("1", "true", "yes")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "debug" if DEBUG_UI else "")
+if not ADMIN_PASSWORD and not DEBUG_UI:
+    ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]  # will raise if missing
 MAX_RAG_ATTEMPTS = int(os.environ.get("MAX_RAG_ATTEMPTS", "3"))
 
 signer = URLSafeTimedSerializer(SECRET_KEY)
 
 
+log = logging.getLogger(__name__)
+
+
 @app.on_event("startup")
 def startup():
+    if DEBUG_UI:
+        log.warning("DEBUG_UI is enabled — using mock RAG responses and in-memory SQLite")
     init_db()
+    if DEBUG_UI and not user_exists("debug"):
+        add_user("debug", "debug_user", "Debug User", 3, DEFAULT_QUESTIONS)
+        log.info("DEBUG_UI: created test user with token 'debug'")
 
 
 @app.get("/healthz")
@@ -131,11 +145,45 @@ def call_rag(query: str, pre_question_info: dict | None = None) -> dict:
 
     Returns dict with "summaries" (A-D) and "metadata" (label → model/variant info).
     """
+    if DEBUG_UI:
+        return _mock_rag(query)
     papers = get_scientific_papers(query)
     if not papers:
         raise HTTPException(status_code=502, detail="No papers found for this query")
     result = generate_all_summaries(query, papers, pre_question_info)
     return result
+
+
+def _mock_rag(query: str) -> dict:
+    """Return fake RAG results for UI testing without calling external APIs."""
+    return {
+        "summaries": {
+            "A": f"**Summary A** for \"{query}\".\n\nThis is a mock summary with a citation [1]. "
+                 "It covers the key findings from recent research, including methodological "
+                 "advances and their implications for the field [2].",
+            "B": f"**Summary B** for \"{query}\".\n\nThis mock summary presents an alternative "
+                 "perspective on the topic [1]. The evidence suggests multiple factors contribute "
+                 "to the observed outcomes [3].",
+            "C": f"**Summary C** for \"{query}\".\n\nA third mock summary focusing on practical "
+                 "applications [2]. Recent work has demonstrated promising results in real-world "
+                 "settings [1].",
+            "D": f"**Summary D** for \"{query}\".\n\nThis final mock summary synthesizes the "
+                 "broader literature [3]. Key takeaways include the need for further investigation "
+                 "and cross-disciplinary collaboration [2].",
+        },
+        "metadata": {
+            "A": {"model": "mock-model-1", "has_pre_question": False},
+            "B": {"model": "mock-model-1", "has_pre_question": True},
+            "C": {"model": "mock-model-2", "has_pre_question": False},
+            "D": {"model": "mock-model-2", "has_pre_question": True},
+        },
+        "paper_ids": ["mock-paper-1", "mock-paper-2", "mock-paper-3"],
+        "sources": [
+            {"title": "Mock Paper One: A Study on Testing", "abstract": "This paper explores mock data generation for UI testing purposes.", "year": 2024},
+            {"title": "Mock Paper Two: Advances in Placeholder Research", "abstract": "We present novel approaches to generating realistic placeholder content for annotation platforms.", "year": 2023},
+            {"title": "Mock Paper Three: On the Efficacy of Debug Modes", "abstract": "A comprehensive review of debug-mode patterns in web applications and their impact on development velocity.", "year": 2025},
+        ],
+    }
 
 
 # ---------------------------------------------------------------------------

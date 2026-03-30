@@ -33,7 +33,7 @@ from sqlalchemy import (
     delete,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import JSON
 
 log = logging.getLogger(__name__)
 
@@ -42,12 +42,25 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
+DEBUG_UI = os.environ.get("DEBUG_UI", "").lower() in ("1", "true", "yes")
 
 # Railway gives postgres:// but SQLAlchemy 2.0 requires postgresql://
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
 
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=5) if DATABASE_URL else None
+# Use JSONB on PostgreSQL for indexing; fall back to generic JSON for SQLite
+if DATABASE_URL and "postgresql" in DATABASE_URL:
+    from sqlalchemy.dialects.postgresql import JSONB
+else:
+    JSONB = JSON  # type: ignore[misc,assignment]
+
+if DATABASE_URL:
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=5)
+elif DEBUG_UI:
+    engine = create_engine("sqlite:///:memory:")
+    log.info("DEBUG_UI: using in-memory SQLite database")
+else:
+    engine = None
 
 metadata_obj = MetaData()
 
@@ -118,10 +131,18 @@ rag_attempts_table = Table(
 def init_db():
     """Create tables if they don't exist, and add any new columns. Safe to call on every startup."""
     if engine is None:
-        raise RuntimeError("DATABASE_URL is not set")
+        raise RuntimeError(
+            "DATABASE_URL is not set. Set DATABASE_URL for PostgreSQL, "
+            "or set DEBUG_UI=1 to use an in-memory SQLite database."
+        )
     metadata_obj.create_all(engine)
 
-    # Auto-migrate: add any columns defined in metadata but missing from the live DB
+    # Auto-migrate: add any columns defined in metadata but missing from the live DB.
+    # Skip for SQLite (in-memory DB is always fresh, no migration needed).
+    if "sqlite" in engine.url.drivername:
+        log.info("SQLite in-memory database created (no migration needed)")
+        return
+
     from sqlalchemy import inspect as sa_inspect, text
     insp = sa_inspect(engine)
     for table in metadata_obj.sorted_tables:
