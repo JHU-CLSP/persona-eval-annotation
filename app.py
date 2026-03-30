@@ -378,6 +378,7 @@ async def save_annotation(request: Request):
         "round1_ab": body["round1_ab"],
         "round1_cd": body["round1_cd"],
         "final": body["final"],
+        "feedback": body.get("feedback"),
         "page_time_seconds": body.get("page_time_seconds"),
         "rag_time_seconds": body.get("rag_time_seconds"),
         "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),

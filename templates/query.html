@@ -71,6 +71,11 @@
     <div class="neither-wrap">
       <button class="btn btn-ghost btn-neither" id="btn-neither-1" onclick="selectRound1AB('N')">Neither &mdash; no preference</button>
     </div>
+    <div class="feedback-wrap" style="margin-top:1rem;">
+      <label for="feedback-round1" style="font-weight:600;font-size:0.95rem;">Feedback <span style="font-weight:400;color:#888;">(optional)</span></label>
+      <textarea id="feedback-round1" rows="2" placeholder="Any comments on these two summaries?"
+        style="width:100%;margin-top:0.4rem;padding:0.6rem;border:1px solid #ccc;border-radius:6px;font-size:0.9rem;resize:vertical;font-family:inherit;"></textarea>
+    </div>
   </div>
 
   <!-- Round 1B: C vs D -->
@@ -91,6 +96,11 @@
     <div class="neither-wrap">
       <button class="btn btn-ghost btn-neither" id="btn-neither-2" onclick="selectRound1CD('N')">Neither &mdash; no preference</button>
     </div>
+    <div class="feedback-wrap" style="margin-top:1rem;">
+      <label for="feedback-round2" style="font-weight:600;font-size:0.95rem;">Feedback <span style="font-weight:400;color:#888;">(optional)</span></label>
+      <textarea id="feedback-round2" rows="2" placeholder="Any comments on these two summaries?"
+        style="width:100%;margin-top:0.4rem;padding:0.6rem;border:1px solid #ccc;border-radius:6px;font-size:0.9rem;resize:vertical;font-family:inherit;"></textarea>
+    </div>
   </div>
 
   <!-- Final round -->
@@ -110,6 +120,11 @@
     </div>
     <div class="neither-wrap" id="neither-wrap-final">
       <button class="btn btn-ghost btn-neither" id="btn-neither-final" onclick="selectFinal('neither')">Neither &mdash; no preference</button>
+    </div>
+    <div class="feedback-wrap" style="margin-top:1rem;">
+      <label for="feedback-final" style="font-weight:600;font-size:0.95rem;">Feedback <span style="font-weight:400;color:#888;">(optional)</span></label>
+      <textarea id="feedback-final" rows="2" placeholder="Any comments on the final comparison?"
+        style="width:100%;margin-top:0.4rem;padding:0.6rem;border:1px solid #ccc;border-radius:6px;font-size:0.9rem;resize:vertical;font-family:inherit;"></textarea>
     </div>
     <div class="form-footer">
       <button id="submit-annotation-btn" class="btn btn-primary" onclick="submitAnnotation()" disabled>
@@ -250,6 +265,9 @@
     finalWinner = null;
     resetCards(['card-A', 'card-B', 'card-C', 'card-D', 'card-final-left', 'card-final-right']);
     clearNeitherActive(['btn-neither-1', 'btn-neither-2', 'btn-neither-final']);
+    document.getElementById('feedback-round1').value = '';
+    document.getElementById('feedback-round2').value = '';
+    document.getElementById('feedback-final').value = '';
     document.getElementById('final-summary-grid').style.display = '';
     document.getElementById('neither-wrap-final').style.display = '';
     document.getElementById('submit-annotation-btn').disabled = true;
@@ -395,6 +413,11 @@
           round1_ab: round1AB,
           round1_cd: round1CD,
           final: finalWinner,
+          feedback: {
+            round1_ab: document.getElementById('feedback-round1').value.trim() || null,
+            round1_cd: document.getElementById('feedback-round2').value.trim() || null,
+            final: document.getElementById('feedback-final').value.trim() || null,
+          },
           page_time_seconds: pageStartTime ? Math.round((Date.now() - pageStartTime) / 1000 * 100) / 100 : null,
           rag_time_seconds: ragTimeSeconds,
         }),
