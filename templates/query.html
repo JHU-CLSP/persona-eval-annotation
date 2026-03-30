@@ -66,6 +66,9 @@
         <div class="select-indicator">&#10003; Selected</div>
       </div>
     </div>
+    <div class="neither-wrap">
+      <button class="btn btn-ghost btn-neither" id="btn-neither-1" onclick="selectRound1AB('N')">Neither &mdash; no preference</button>
+    </div>
   </div>
 
   <!-- Round 1B: C vs D -->
@@ -83,12 +86,15 @@
         <div class="select-indicator">&#10003; Selected</div>
       </div>
     </div>
+    <div class="neither-wrap">
+      <button class="btn btn-ghost btn-neither" id="btn-neither-2" onclick="selectRound1CD('N')">Neither &mdash; no preference</button>
+    </div>
   </div>
 
   <!-- Final round -->
   <div id="round-3" class="round-section" style="display:none">
-    <p class="round-label">Final: Which summary is the best overall?</p>
-    <div class="summary-grid">
+    <p class="round-label" id="final-round-label">Final: Which summary is the best overall?</p>
+    <div class="summary-grid" id="final-summary-grid">
       <div class="summary-card" id="card-final-left" onclick="selectFinal('left')">
         <div class="summary-label" id="label-final-left"></div>
         <div class="summary-text" id="text-final-left"></div>
@@ -99,6 +105,9 @@
         <div class="summary-text" id="text-final-right"></div>
         <div class="select-indicator">&#10003; Selected</div>
       </div>
+    </div>
+    <div class="neither-wrap" id="neither-wrap-final">
+      <button class="btn btn-ghost btn-neither" id="btn-neither-final" onclick="selectFinal('neither')">Neither &mdash; no preference</button>
     </div>
     <div class="form-footer">
       <button id="submit-annotation-btn" class="btn btn-primary" onclick="submitAnnotation()" disabled>
@@ -238,6 +247,10 @@
     round1CD = null;
     finalWinner = null;
     resetCards(['card-A', 'card-B', 'card-C', 'card-D', 'card-final-left', 'card-final-right']);
+    clearNeitherActive(['btn-neither-1', 'btn-neither-2', 'btn-neither-final']);
+    document.getElementById('final-summary-grid').style.display = '';
+    document.getElementById('neither-wrap-final').style.display = '';
+    document.getElementById('submit-annotation-btn').disabled = true;
     goToRound(1);
   }
 
@@ -269,7 +282,12 @@
     document.getElementById('submit-annotation-btn').disabled = true;
 
     resetCards(['card-A', 'card-B']);
-    document.getElementById('card-' + choice).classList.add('selected');
+    clearNeitherActive(['btn-neither-1']);
+    if (choice === 'N') {
+      document.getElementById('btn-neither-1').classList.add('active');
+    } else {
+      document.getElementById('card-' + choice).classList.add('selected');
+    }
 
     // Auto-advance after brief delay
     setTimeout(() => goToRound(2), 400);
@@ -282,24 +300,77 @@
     document.getElementById('submit-annotation-btn').disabled = true;
 
     resetCards(['card-C', 'card-D']);
-    document.getElementById('card-' + choice).classList.add('selected');
+    clearNeitherActive(['btn-neither-2']);
+    if (choice === 'N') {
+      document.getElementById('btn-neither-2').classList.add('active');
+    } else {
+      document.getElementById('card-' + choice).classList.add('selected');
+    }
 
-    // Set up final round with the two winners
-    const leftLabel = round1AB;
-    const rightLabel = round1CD;
-    document.getElementById('label-final-left').textContent = 'Summary ' + leftLabel;
-    document.getElementById('label-final-right').textContent = 'Summary ' + rightLabel;
-    document.getElementById('text-final-left').innerHTML = marked.parse(summaries[leftLabel]);
-    document.getElementById('text-final-right').innerHTML = marked.parse(summaries[rightLabel]);
+    // Handle skip-final logic
+    if (round1AB === 'N' && round1CD === 'N') {
+      // Both neither — auto-set final to N, skip final round
+      finalWinner = 'N';
+      setupFinalSkipped();
+      setTimeout(() => goToRound(3), 400);
+    } else if (round1AB === 'N') {
+      // Round 1A was neither — Round 1B winner auto-wins
+      finalWinner = round1CD;
+      setupFinalSkipped();
+      setTimeout(() => goToRound(3), 400);
+    } else if (round1CD === 'N') {
+      // Round 1B was neither — Round 1A winner auto-wins
+      finalWinner = round1AB;
+      setupFinalSkipped();
+      setTimeout(() => goToRound(3), 400);
+    } else {
+      // Normal: set up final round with the two winners
+      setupFinalNormal();
+      setTimeout(() => goToRound(3), 400);
+    }
+  }
 
-    setTimeout(() => goToRound(3), 400);
+  function setupFinalNormal() {
+    document.getElementById('final-summary-grid').style.display = '';
+    document.getElementById('neither-wrap-final').style.display = '';
+    document.getElementById('final-round-label').textContent = 'Final: Which summary is the best overall?';
+    document.getElementById('label-final-left').textContent = 'Summary ' + round1AB;
+    document.getElementById('label-final-right').textContent = 'Summary ' + round1CD;
+    document.getElementById('text-final-left').innerHTML = marked.parse(summaries[round1AB]);
+    document.getElementById('text-final-right').innerHTML = marked.parse(summaries[round1CD]);
+    document.querySelectorAll('#round-3 .summary-text').forEach(addCitationTooltips);
+    document.getElementById('submit-annotation-btn').disabled = true;
+  }
+
+  function setupFinalSkipped() {
+    // Hide the comparison grid — result was auto-determined
+    document.getElementById('final-summary-grid').style.display = 'none';
+    document.getElementById('neither-wrap-final').style.display = 'none';
+    if (finalWinner === 'N') {
+      document.getElementById('final-round-label').textContent = 'No preference in either round — no overall winner.';
+    } else {
+      document.getElementById('final-round-label').textContent = 'Winner: Summary ' + finalWinner + ' (auto-advanced from semifinal).';
+    }
+    document.getElementById('submit-annotation-btn').disabled = false;
+  }
+
+  function clearNeitherActive(ids) {
+    ids.forEach(id => document.getElementById(id).classList.remove('active'));
   }
 
   function selectFinal(side) {
-    finalWinner = side === 'left' ? round1AB : round1CD;
-    finalWinnerLabel = side;
-    resetCards(['card-final-left', 'card-final-right']);
-    document.getElementById('card-final-' + side).classList.add('selected');
+    if (side === 'neither') {
+      finalWinner = 'N';
+      resetCards(['card-final-left', 'card-final-right']);
+      clearNeitherActive(['btn-neither-final']);
+      document.getElementById('btn-neither-final').classList.add('active');
+    } else {
+      finalWinner = side === 'left' ? round1AB : round1CD;
+      finalWinnerLabel = side;
+      resetCards(['card-final-left', 'card-final-right']);
+      clearNeitherActive(['btn-neither-final']);
+      document.getElementById('card-final-' + side).classList.add('selected');
+    }
     document.getElementById('submit-annotation-btn').disabled = false;
   }
 

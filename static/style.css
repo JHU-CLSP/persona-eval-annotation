@@ -43,7 +43,7 @@ body {
 }
 .header-inner {
   width: 100%;
-  max-width: 900px;
+  max-width: 1600px;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -62,9 +62,9 @@ body {
 
 /* Main */
 .main-content {
-  max-width: 900px;
+  max-width: 1600px;
   margin: 2rem auto;
-  padding: 0 1rem;
+  padding: 0 2rem;
 }
 
 /* Cards */
@@ -330,6 +330,21 @@ textarea.error, input[type=text].error { border-color: var(--color-error); outli
   font-weight: 600;
 }
 .summary-card.selected .select-indicator { display: block; }
+
+/* Neither button */
+.neither-wrap {
+  text-align: center;
+  margin-bottom: 1rem;
+}
+.btn-neither {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+.btn-neither.active {
+  background: var(--color-selected);
+  border-color: var(--color-selected-border);
+  color: var(--color-primary);
+}
 
 /* Citation tooltips */
 .citation-ref {

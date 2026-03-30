@@ -116,21 +116,41 @@ rag_attempts_table = Table(
 
 
 def init_db():
-    """Create tables if they don't exist. Safe to call on every startup."""
+    """Create tables if they don't exist, and add any new columns. Safe to call on every startup."""
     if engine is None:
         raise RuntimeError("DATABASE_URL is not set")
     metadata_obj.create_all(engine)
 
-    # Add intro_seen column if missing (for databases created before this migration)
+    # Auto-migrate: add any columns defined in metadata but missing from the live DB
     from sqlalchemy import inspect as sa_inspect, text
     insp = sa_inspect(engine)
-    columns = [c["name"] for c in insp.get_columns("results")]
-    if "intro_seen" not in columns:
-        with engine.begin() as conn:
-            conn.execute(text(
-                "ALTER TABLE results ADD COLUMN intro_seen BOOLEAN NOT NULL DEFAULT false"
-            ))
-        log.info("Migrated: added intro_seen column to results table")
+    for table in metadata_obj.sorted_tables:
+        existing_cols = {c["name"] for c in insp.get_columns(table.name)}
+        for col in table.columns:
+            if col.name in existing_cols:
+                continue
+            # Build ALTER TABLE ADD COLUMN DDL
+            col_type = col.type.compile(engine.dialect)
+            nullable = "NULL" if col.nullable else "NOT NULL"
+            default_clause = ""
+            if col.server_default is not None:
+                default_clause = f" DEFAULT {col.server_default.arg}"
+            elif not col.nullable and col.default is not None:
+                # Use Python-level default as a server default for the ALTER
+                val = col.default.arg
+                if callable(val):
+                    # Skip callable defaults (e.g. datetime.utcnow) — can't express in DDL
+                    nullable = "NULL"  # allow NULL so existing rows aren't broken
+                elif isinstance(val, bool):
+                    default_clause = f" DEFAULT {'true' if val else 'false'}"
+                elif isinstance(val, (int, float)):
+                    default_clause = f" DEFAULT {val}"
+                else:
+                    default_clause = f" DEFAULT '{val}'"
+            ddl = f'ALTER TABLE {table.name} ADD COLUMN "{col.name}" {col_type} {nullable}{default_clause}'
+            with engine.begin() as conn:
+                conn.execute(text(ddl))
+            log.info("Migrated: added column %s to table %s", col.name, table.name)
 
     log.info("Database tables verified/created")
 
