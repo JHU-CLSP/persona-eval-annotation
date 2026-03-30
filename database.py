@@ -33,7 +33,7 @@ from sqlalchemy import (
     delete,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import JSON
 
 log = logging.getLogger(__name__)
 
@@ -42,12 +42,25 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
+DEBUG_UI = os.environ.get("DEBUG_UI", "").lower() in ("1", "true", "yes")
 
 # Railway gives postgres:// but SQLAlchemy 2.0 requires postgresql://
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
 
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=5) if DATABASE_URL else None
+# Use JSONB on PostgreSQL for indexing; fall back to generic JSON for SQLite
+if DATABASE_URL and "postgresql" in DATABASE_URL:
+    from sqlalchemy.dialects.postgresql import JSONB
+else:
+    JSONB = JSON  # type: ignore[misc,assignment]
+
+if DATABASE_URL:
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=5)
+elif DEBUG_UI:
+    engine = create_engine("sqlite:///:memory:")
+    log.info("DEBUG_UI: using in-memory SQLite database")
+else:
+    engine = None
 
 metadata_obj = MetaData()
 
@@ -93,6 +106,7 @@ annotations_table = Table(
     Column("round1_ab", String(1), nullable=False),
     Column("round1_cd", String(1), nullable=False),
     Column("final", String(1), nullable=False),
+    Column("feedback", JSONB, nullable=True),
     Column("page_time_seconds", Float, nullable=True),
     Column("rag_time_seconds", Float, nullable=True),
     Column("timestamp", DateTime, nullable=False),
@@ -116,21 +130,49 @@ rag_attempts_table = Table(
 
 
 def init_db():
-    """Create tables if they don't exist. Safe to call on every startup."""
+    """Create tables if they don't exist, and add any new columns. Safe to call on every startup."""
     if engine is None:
-        raise RuntimeError("DATABASE_URL is not set")
+        raise RuntimeError(
+            "DATABASE_URL is not set. Set DATABASE_URL for PostgreSQL, "
+            "or set DEBUG_UI=1 to use an in-memory SQLite database."
+        )
     metadata_obj.create_all(engine)
 
-    # Add intro_seen column if missing (for databases created before this migration)
+    # Auto-migrate: add any columns defined in metadata but missing from the live DB.
+    # Skip for SQLite (in-memory DB is always fresh, no migration needed).
+    if "sqlite" in engine.url.drivername:
+        log.info("SQLite in-memory database created (no migration needed)")
+        return
+
     from sqlalchemy import inspect as sa_inspect, text
     insp = sa_inspect(engine)
-    columns = [c["name"] for c in insp.get_columns("results")]
-    if "intro_seen" not in columns:
-        with engine.begin() as conn:
-            conn.execute(text(
-                "ALTER TABLE results ADD COLUMN intro_seen BOOLEAN NOT NULL DEFAULT false"
-            ))
-        log.info("Migrated: added intro_seen column to results table")
+    for table in metadata_obj.sorted_tables:
+        existing_cols = {c["name"] for c in insp.get_columns(table.name)}
+        for col in table.columns:
+            if col.name in existing_cols:
+                continue
+            # Build ALTER TABLE ADD COLUMN DDL
+            col_type = col.type.compile(engine.dialect)
+            nullable = "NULL" if col.nullable else "NOT NULL"
+            default_clause = ""
+            if col.server_default is not None:
+                default_clause = f" DEFAULT {col.server_default.arg}"
+            elif not col.nullable and col.default is not None:
+                # Use Python-level default as a server default for the ALTER
+                val = col.default.arg
+                if callable(val):
+                    # Skip callable defaults (e.g. datetime.utcnow) — can't express in DDL
+                    nullable = "NULL"  # allow NULL so existing rows aren't broken
+                elif isinstance(val, bool):
+                    default_clause = f" DEFAULT {'true' if val else 'false'}"
+                elif isinstance(val, (int, float)):
+                    default_clause = f" DEFAULT {val}"
+                else:
+                    default_clause = f" DEFAULT '{val}'"
+            ddl = f'ALTER TABLE {table.name} ADD COLUMN "{col.name}" {col_type} {nullable}{default_clause}'
+            with engine.begin() as conn:
+                conn.execute(text(ddl))
+            log.info("Migrated: added column %s to table %s", col.name, table.name)
 
     log.info("Database tables verified/created")
 
@@ -238,6 +280,7 @@ def load_result(token: str) -> dict:
                 "round1_ab": a.round1_ab,
                 "round1_cd": a.round1_cd,
                 "final": a.final,
+                "feedback": a.feedback,
                 "page_time_seconds": a.page_time_seconds,
                 "rag_time_seconds": a.rag_time_seconds,
                 "timestamp": a.timestamp.isoformat() + "Z" if a.timestamp else "",
@@ -303,6 +346,7 @@ def save_result(token: str, data: dict) -> None:
                     round1_ab=ann["round1_ab"],
                     round1_cd=ann["round1_cd"],
                     final=ann["final"],
+                    feedback=ann.get("feedback"),
                     page_time_seconds=ann.get("page_time_seconds"),
                     rag_time_seconds=ann.get("rag_time_seconds"),
                     timestamp=ts,
@@ -380,6 +424,9 @@ CSV_FIELDNAMES = [
     "round1_ab",
     "round1_cd",
     "final",
+    "feedback_round1_ab",
+    "feedback_round1_cd",
+    "feedback_final",
     "page_time_seconds",
     "rag_time_seconds",
     "timestamp",
@@ -418,6 +465,9 @@ def generate_csv_for_token(token: str) -> str:
                 "round1_ab": ann.get("round1_ab", ""),
                 "round1_cd": ann.get("round1_cd", ""),
                 "final": ann.get("final", ""),
+                "feedback_round1_ab": (ann.get("feedback") or {}).get("round1_ab", ""),
+                "feedback_round1_cd": (ann.get("feedback") or {}).get("round1_cd", ""),
+                "feedback_final": (ann.get("feedback") or {}).get("final", ""),
                 "page_time_seconds": ann.get("page_time_seconds", ""),
                 "rag_time_seconds": ann.get("rag_time_seconds", ""),
                 "timestamp": ann.get("timestamp", ""),
