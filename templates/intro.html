@@ -8,13 +8,17 @@
 {% block content %}
 <div class="card questions-card">
   <h2>Introduction</h2>
-  <p>Automatic summarization tools condense large amounts of text into shorter versions, highlighting the most important points. But "important" is subjective — what matters to one reader might not matter to another.</p>
-  <p>This study explores what individual readers actually want from summaries of scientific papers, and how we can measure whether a summary was useful to them. We're focused on the content of summaries (what information is included), not style (how it's written).</p>
+  <p>Automatic summarization tools condense large amounts of text into shorter versions, highlighting the most important points. 
+    But "important" is subjective — what matters to one reader might not matter to another.</p>
+  <p>This study explores what individual readers actually want from summaries of scientific papers, and how we can measure whether a summary was useful to them. </p>
+  <strong>We're focused on whether the summaries answer your query, not the style or fidelity of the summaries.</strong>
 
   <h2>Instructions</h2>
-  <p>You'll start by answering a few questions about your role and what you're looking for. Then you'll submit search queries, which we'll use to find relevant scientific papers and generate summaries for you.</p>
-  <p>Write your queries the way you'd search in Google Scholar — for example, "effects of caffeine on sleep" or "machine learning in healthcare."</p>
-  <p>Once you submit your queries, you'll see 4 summaries per query. They'll be shown two at a time in a tournament-style bracket, where you pick which summary you prefer.</p>
+<ol>
+  <li>Answer a few questions about your role and what you're looking for. </li>
+  <li>Submit search queries, which we'll use to find relevant scientific papers and generate summaries for you. The queries should be written as you would use them in Google Scholar.</li>
+  <li>Once you submit your queries, you'll see 4 summaries per query. They'll be shown two at a time in a tournament-style bracket, where you pick which summary best answers your query.</li>
+</ol>
 
   <div class="form-footer">
     <form method="post" action="/acknowledge-intro">
