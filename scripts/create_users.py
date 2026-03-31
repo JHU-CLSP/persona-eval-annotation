@@ -28,7 +28,7 @@ DEFAULT_QUESTIONS = [
         "options": [
             "Researcher - Post graduate (Post-doc, professor, etc.)",
             "Researcher - Graduate (PhD or Master's)",
-            "Practitioner of science (doctor, nurse, etc.)",
+            "Practitioner of science (doctor, nurse, engineer, etc.)",
             "Undergraduate student",
             "Science enthusiast (non-professional)",
         ],
@@ -40,10 +40,16 @@ DEFAULT_QUESTIONS = [
         "placeholder": "e.g., Molecular biology, cardiology, environmental science, astrophysics",
     },
     {
+        "id": "role_desc",
+        "type": "textarea",
+        "text": "What do you do in your role?",
+        "placeholder": "e.g., I run clinical trials, I do bench research, I analyze data, I write papers, I read papers, etc.",
+    },
+    {
         "id": "info_needs",
         "type": "textarea",
-        "text": "What do you do in your role, and what kind of information do you regularly need to look up or stay current on?",
-        "placeholder": "e.g., I run clinical trials and regularly look up drug interactions, recent FDA approvals, and trial methodology papers",
+        "text": "What kind of information do you regularly need to look up or stay current on?",
+        "placeholder": "e.g., I regularly look up drug interactions, recent FDA approvals, and trial methodology papers.",
     },
 ]
 
