@@ -223,6 +223,9 @@ def generate_all_summaries(
       - "summaries": {"A": str, "B": str, "C": str, "D": str}
       - "metadata": mapping from label to {"model": str, "has_pre_question": bool}
     """
+    # Remove any questions marks for the api call
+    query = query.strip().replace("?", "")
+
     # Generate the four variants
     variants = [
         {"model": MODEL_1, "has_pre_question": False},
