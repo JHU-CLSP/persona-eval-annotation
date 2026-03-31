@@ -130,8 +130,10 @@ SYSTEM_PROMPT = "You are a helpful scientific research assistant."
 BASE_PROMPT_TEMPLATE = """\
 Use the following paper abstracts to answer the user's query. \
 Summarize the key findings related to the query. \
-Use in-text citations like [1], [2] based on the sources provided. \
-If the context doesn't contain enough information, state that.
+Use in-text citations like [1], [2] based on the sources provided and only include sources that are relevant to the query. \
+If the context doesn't contain enough information, state that. \
+Format your answer in a maximum of 3 paragraphs with paragraph headers. \
+Do not use bullet points or lists. \
 
 Query: {query}
 
