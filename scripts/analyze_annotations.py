@@ -180,6 +180,14 @@ def compute_overall_stats(users: dict, annotations: list[dict]) -> dict:
     active_annotators = len(tokens_with_annotations)
     total_annotations = len(annotations)
 
+    # Each annotation has up to 3 pairwise comparisons (round1_ab, round1_cd, final)
+    total_comparisons = sum(
+        1
+        for a in annotations
+        for round_key in ("round1_ab", "round1_cd", "final")
+        if a.get(round_key)
+    )
+
     # Completion: user has annotations >= num_queries
     completed = 0
     for token, user_info in users.items():
@@ -192,6 +200,7 @@ def compute_overall_stats(users: dict, annotations: list[dict]) -> dict:
         "total_annotators": total_annotators,
         "active_annotators": active_annotators,
         "total_annotations": total_annotations,
+        "total_comparisons": total_comparisons,
         "completed": completed,
         "completion_rate": completed / total_annotators if total_annotators else 0,
     }
@@ -445,6 +454,7 @@ def format_report(
     w(f"Total annotators:       {overall['total_annotators']}")
     w(f"Active annotators:      {overall['active_annotators']}")
     w(f"Total annotations:      {overall['total_annotations']}")
+    w(f"Total comparisons:      {overall['total_comparisons']}")
     comp = overall["completed"]
     tot = overall["total_annotators"]
     rate = overall["completion_rate"]
